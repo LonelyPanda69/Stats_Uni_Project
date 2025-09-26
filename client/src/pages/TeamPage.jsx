@@ -3,15 +3,19 @@
  * statistics.
  */
 
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 
 export default function TeamPage() {
   const { teamId } = useParams()
   const { user } = useAuth()
+  const navigate = useNavigate()
 
   return (
     <div className="page container">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+        <button type="button" onClick={() => navigate('/')}>← Back</button>
+      </div>
       <h1>{decodeURIComponent(teamId)}</h1>
       <p>Welcome {user?.displayName || user?.email}! Here you’ll see fixtures, live stats, standings, etc.</p>
       <div className="card" style={{ marginTop: 16 }}>
