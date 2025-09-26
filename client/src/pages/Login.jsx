@@ -6,6 +6,8 @@
 import { useState } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
+import { db } from '../lib/firebase.js'
+import { doc, getDoc } from 'firebase/firestore'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -15,14 +17,24 @@ export default function Login() {
   const { login, resetPassword, asFriendlyError, prefTeam } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const fallback = prefTeam ? `/team/${encodeURIComponent(prefTeam)}` : '/pick-team'
-  const redirectTo = location.state?.from?.pathname || fallback
+  const fromPath = location.state?.from?.pathname
 
   const onSubmit = async (e) => {
     e.preventDefault(); setErr(''); setInfo('')
     try {
-      await login({ email, password })
-      navigate(redirectTo, { replace: true })
+      const u = await login({ email, password })
+      if (fromPath) {
+        navigate(fromPath, { replace: true })
+        return
+      }
+      let team = prefTeam
+      if (!team && u?.uid) {
+        try {
+          const snap = await getDoc(doc(db, 'users', u.uid))
+          team = snap.exists() ? (snap.data()?.prefTeam || '') : ''
+        } catch {}
+      }
+      navigate(team ? `/team/${encodeURIComponent(team)}` : '/pick-team', { replace: true })
     } catch (e) {
       setErr(asFriendlyError(e))
     }

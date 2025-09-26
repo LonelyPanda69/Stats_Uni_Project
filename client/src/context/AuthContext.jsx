@@ -3,7 +3,8 @@ import {
   onAuthStateChanged, createUserWithEmailAndPassword,
   signInWithEmailAndPassword, signOut, updateProfile, sendPasswordResetEmail
 } from 'firebase/auth'
-import { auth } from '../lib/firebase.js'
+import { auth, db } from '../lib/firebase.js'
+import { doc, getDoc, setDoc } from 'firebase/firestore'
 
 const AuthContext = createContext(null)
 
@@ -19,11 +20,26 @@ const friendly = (code, msg) => ({
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [prefTeam, setPrefTeamState] = useState(() => localStorage.getItem('prefTeam') || '')
 
-  const [prefTeam, setPrefTeam] = useState(() => localStorage.getItem('prefTeam') || '')
+  const userDocRef = (uid) => doc(db, 'users', uid)
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => { setUser(u); setLoading(false) })
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      setUser(u)
+      if (u) {
+        try {
+          const snap = await getDoc(userDocRef(u.uid))
+          const team = snap.exists() ? (snap.data()?.prefTeam || '') : ''
+          setPrefTeamState(team)
+        } catch (e) {
+          console.error('Failed loading user profile:', e)
+        }
+      } else {
+        setPrefTeamState('')
+      }
+      setLoading(false)
+    })
     return unsub
   }, [])
 
@@ -35,10 +51,21 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     user,
     prefTeam,
-    setPrefTeam, // expose setter
+    async setPrefTeam(team) {
+      setPrefTeamState(team)
+      if (!user) return
+      const ref = userDocRef(user.uid)
+      try {
+        await setDoc(ref, { prefTeam: team }, { merge: true })
+      } catch (e) {
+        console.error('Failed saving preferred team:', e)
+        throw e
+      }
+    },
     async signup({ email, password, displayName }) {
       const cred = await createUserWithEmailAndPassword(auth, email, password)
       if (displayName) await updateProfile(cred.user, { displayName })
+      try { await setDoc(userDocRef(cred.user.uid), { prefTeam: '' }, { merge: true }) } catch {}
       return cred.user
     },
     async login({ email, password }) {

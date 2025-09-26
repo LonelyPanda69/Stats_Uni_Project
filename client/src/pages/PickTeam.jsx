@@ -10,14 +10,24 @@ import { useAuth } from '../context/AuthContext.jsx'
 
 export default function PickTeam() {
   const [team, setTeam] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [err, setErr] = useState('')
   const { setPrefTeam } = useAuth()
   const navigate = useNavigate()
 
-  const onSubmit = (e) => {
-    e.preventDefault()
-    if (!team.trim()) return
-    setPrefTeam(team.trim())
-    navigate(`/team/${encodeURIComponent(team.trim())}`, { replace: true })
+  const onSubmit = async (e) => {
+    e.preventDefault(); setErr('')
+    const t = team.trim()
+    if (!t) return
+    try {
+      setSaving(true)
+      await setPrefTeam(t)
+      navigate(`/team/${encodeURIComponent(t)}`, { replace: true })
+    } catch (e) {
+      setErr('Failed to save your team. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -29,7 +39,8 @@ export default function PickTeam() {
             Favourite team (e.g. "Boston Celtics", "Arsenal", "Sydney FC")
             <input value={team} onChange={(e)=>setTeam(e.target.value)} placeholder="Type a team name" />
           </label>
-          <button type="submit">Save & continue</button>
+          {err && <p className="msg err">{err}</p>}
+          <button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save & continue'}</button>
         </form>
       </section>
     </div>

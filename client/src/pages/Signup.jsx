@@ -22,7 +22,7 @@ export default function Signup() {
     try {
       await signup({ email, password, displayName })
       if (team.trim()) {
-        setPrefTeam(team.trim())
+        await setPrefTeam(team.trim())
         navigate(`/team/${encodeURIComponent(team.trim())}`, { replace: true })
       } else {
         navigate('/pick-team', { replace: true })
