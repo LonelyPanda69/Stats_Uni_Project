@@ -19,7 +19,7 @@ export default function TeamPage() {
       <h1>{decodeURIComponent(teamId)}</h1>
       <p>Welcome {user?.displayName || user?.email}! Here you’ll see fixtures, live stats, standings, etc.</p>
       <div className="card" style={{ marginTop: 16 }}>
-        <p><em>Stub content:</em> This si where we should place our API code <strong>{decodeURIComponent(teamId)}</strong>.</p>
+        <p><em>Stub content:</em> This is where we should place our API code <strong>{decodeURIComponent(teamId)}</strong>.</p>
       </div>
     </div>
   )

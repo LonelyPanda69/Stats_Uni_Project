@@ -73,6 +73,24 @@ input {
   color: var(--text);
 }
 input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Dropdown Menu */
+.autocomplete { position: relative; }
+.ac-input { width: 100%; padding: 12px 12px; border-radius: 12px; border: 1px solid var(--line); background: #121723; color: var(--text); }
+.ac-input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.ac-input:disabled { opacity: .6; cursor: not-allowed; }
+.ac-menu {
+  position: absolute;
+  left: 0; right: 0; top: calc(100% + 6px);
+  background: #0f141f;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  overflow: hidden;
+  z-index: 20;
+}
+.ac-item { padding: 10px 12px; cursor: pointer; font-size: 14px; color: var(--text); }
+.ac-item:hover, .ac-item.active { background: #1a2231; }
 .actions { display: flex; gap: 10px; align-items: center; }
 .helper { color: var(--muted); font-size: 14px; }
 
