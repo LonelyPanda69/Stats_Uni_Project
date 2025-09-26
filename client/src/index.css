@@ -1,68 +1,93 @@
+/*  Base */
 :root {
-  font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
-  line-height: 1.5;
-  font-weight: 400;
-
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #151923;
+  --card: #181d28;
+  --muted: #9aa4b2;
+  --text: #e8eef7;
+  --brand: #7aa2ff;
+  --line: #252b37;
+  --focus: #98c1ff;
+  --danger: #978787;
+  --ok: #5be49b;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji",
+    "Segoe UI Emoji", "Segoe UI Symbol";
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-a:hover {
-  color: #535bf2;
-}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); }
 
-body {
-  margin: 0;
-  display: flex;
-  place-items: center;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-h1 {
-  font-size: 3.2em;
-  line-height: 1.1;
-}
+/* Links & buttons */
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
 
 button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  background-color: #1a1a1a;
+  appearance: none;
+  border: 1px solid var(--line);
+  background: #1f2633;
+  color: var(--text);
+  padding: 10px 14px;
+  border-radius: 12px;
   cursor: pointer;
-  transition: border-color 0.25s;
+  font-weight: 600;
 }
-button:hover {
-  border-color: #646cff;
-}
-button:focus,
-button:focus-visible {
-  outline: 4px auto -webkit-focus-ring-color;
-}
+button:hover { filter: brightness(1.05); }
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    color: #213547;
-    background-color: #ffffff;
-  }
-  a:hover {
-    color: #747bff;
-  }
-  button {
-    background-color: #f9f9f9;
-  }
+/* Layout */
+.container { max-width: 1024px; margin: 24px auto; padding: 0 16px; }
+
+/* Header / Nav */
+.header { position: sticky; top: 0; z-index: 10; background: var(--panel); border-bottom: 1px solid var(--line); }
+.nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 14px 16px; max-width: 1024px; margin: 0 auto;
 }
+.brand { font-weight: 800; letter-spacing: .2px; color: var(--text); }
+.brand:hover { text-decoration: none; opacity: .9; }
+.links { display: flex; gap: 18px; align-items: center; }
+.links a { color: var(--text); opacity: .88; }
+.links a:hover { opacity: 1; }
+
+/* Forms / Cards */
+.auth { min-height: calc(100vh - 72px); display: grid; place-items: center; padding: 24px; }
+.card {
+  width: 100%; max-width: 480px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25);
+}
+h1 { margin: 0 0 14px; font-size: 28px; line-height: 1.2; }
+.form { display: grid; gap: 12px; margin-top: 8px; }
+label { display: grid; gap: 6px; font-size: 14px; color: var(--muted); }
+input {
+  width: 100%;
+  padding: 12px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #121723;
+  color: var(--text);
+}
+input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.actions { display: flex; gap: 10px; align-items: center; }
+.helper { color: var(--muted); font-size: 14px; }
+
+.msg { margin: 6px 0 0; font-size: 14px; }
+.msg.ok { color: var(--ok); }
+.msg.err { color: var(--danger); }
+
+.page { padding: 24px 0; }
+
+.hero { text-align: center; padding: 48px 16px 8px; }
+.hero h1 { font-size: 44px; margin-bottom: 8px; }
+.hero p { color: var(--muted); margin: 0; }
+
+.main { display: grid; place-items: center; padding: 24px 16px 56px; }
+.intro { text-align: center; max-width: 700px; }
+.intro h2 { font-size: 28px; margin-bottom: 6px; }
+.intro p { color: var(--muted); margin-bottom: 16px; }
+.cta { display: flex; gap: 12px; justify-content: center; }
