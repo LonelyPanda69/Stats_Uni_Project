@@ -1,5 +1,6 @@
 /**
- * This is the public home page that is shown to everyone 
+ * Landing
+ * 
  */
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -20,6 +21,7 @@ export default function Landing() {
           {user ? (
             <>
               <p>You’re signed in. Manage your favourites or jump to your favourite teams.</p>
+              <p>Go to <Link to="/HomePage">Home</Link> to see your personalised HomePage</p>
               <div className="cta" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {prefTeam && (
                   <Link to={`/team/${encodeURIComponent(prefTeam)}`}><button>View my teams</button></Link>

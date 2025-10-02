@@ -8,6 +8,9 @@ import Signup from './pages/Signup.jsx'
 import TeamPage from './pages/TeamPage.jsx'
 import PickTeam from './pages/PickTeam.jsx'
 import NotFound from './pages/NotFound.jsx'
+import HomePage from './pages/HomePage.jsx'
+import Navbar from './components/Navbar.jsx'
+import './App.css'
 
 import ProtectedRoute from './components/ProtectedRoute.jsx'
 
@@ -25,23 +28,7 @@ export default function App() {
   return (
     <>
       <header className="header">
-        <nav className="nav">
-          <Link to="/" className="brand">StatNerds</Link>
-
-          <div className="links">
-            {user ? (
-              <>
-                <span className="who">{user.email}</span>
-                <button onClick={handleSignOut}>Sign out</button>
-              </>
-            ) : (
-              <>
-                <Link to="/login">Log in</Link>
-                <Link to="/signup">Sign up</Link>
-              </>
-            )}
-          </div>
-        </nav>
+        <Navbar />
       </header>
 
       {loading ? (
@@ -51,6 +38,7 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/homepage" element={<HomePage />} />
 
           <Route
             path="/pick-team"

@@ -22,20 +22,30 @@ export default function Navbar() {
   }
 
   return (
-    <header className="header">
-      <Link to="/" className="logo">
-        StatNerds
-      </Link>
-      <nav>
+    <nav className="nav">
+      <div className="nav-left">
+        <Link to="/" className="brand">
+          StatNerds
+        </Link>
+        <Link to="/HomePage" className="brand">
+          Home
+        </Link>
+      </div>
+      <div className="links">
         {user ? (
-          <button onClick={handleSignOut}>Sign out</button>
+          <>
+            <span className="who">{user.email}</span>
+            <button onClick={handleSignOut}>Sign out</button>
+          </>
         ) : (
           <>
             <Link to="/login">Log in</Link>
             <Link to="/signup">Sign up</Link>
           </>
         )}
-      </nav>
-    </header>
+        <p>Search</p>
+      </div>
+    </nav>
+
   )
 }
