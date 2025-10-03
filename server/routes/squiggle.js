@@ -34,4 +34,28 @@ router.get('/game/:year', async (req, res) => {
     }
 });
 
+router.get('/games', async (req, res) => {
+    const {year, team, round, complete } = req.query;
+    try {
+        const url = new URL('https://api.squiggle.com.au/');
+        url.searchParams.set('q', 'games');
+        if (year) url.searchParams.set('year', year);
+        if (team) url.searchParams.set('team', team);
+        //if (round) url.searchParams.set('round', round);
+        if (complete) url.searchParams.set('complete', complete);
+
+        console.log("Squiggle URL:", url.toString());
+
+        const response = await axios.get(url.toString(), {
+            headers: {
+                'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
+            }
+        });
+        res.json(response.data);
+    } catch (err) {
+        console.error("Error fetch AFL games:", err.message);
+        res.status(500).json({ error: 'Failed to fetch games from Squiggle' })
+    }
+})
+
 module.exports = router;

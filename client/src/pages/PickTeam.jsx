@@ -40,36 +40,42 @@ export default function PickTeam() {
   }, [sportKey]);
 
   const sportsList = useMemo(() => Object.entries(SPORTS).map(([key, v]) => ({ key, label: v.label })), [])
-  
+
   /**
    * Build dropdown list of teams for current sport.
    * Recalculates when sportKey is changed.
    */
   const teamsForSport = useMemo(() => {
     if (!sportKey) return [];
-    if(sportKey === "afl") return aflTeams;
+    if (sportKey === "afl") return aflTeams;
     const sport = SPORTS[sportKey];
 
-    if(!sport?.teams) return [];
+    if (!sport?.teams) return [];
 
-    return sport.teams.map(t => 
+    return sport.teams.map(t =>
       typeof t === "string" ? { name: t } : t
     );
   }, [sportKey, aflTeams]);
 
-  
+
 
   const onSubmit = async (e) => {
-    e.preventDefault(); setErr('')
-    const t = team.trim()
-  if (!sportKey) { setErr('Please select a sport from suggestions.'); return }
-    if (!t) { setErr('Please select a team.'); return }
-    const valid = teamsForSport.some(teamObj => teamObj.name === t);
-    if (!valid) { setErr('Please choose a team from the list.'); return }
+    e.preventDefault();
+    setErr('');
+    //const t = team.trim()
+    if (!sportKey) { setErr('Please select a sport from suggestions.'); return }
+    if (!team) { setErr('Please select a team.'); return }
+    const selected = teamsForSport.find(teamObj => teamObj.name === team);
+    const valid = teamsForSport.some(teamObj => teamObj.name === team);
+    if (!selected) { setErr('Please choose a team from the list.'); return }
     try {
       setSaving(true)
-      await setPrefTeam(t)
-      navigate(`/team/${encodeURIComponent(t)}`, { replace: true })
+      await setPrefTeam({
+        sport: sportKey,
+        teamId: selected.id ?? null,
+        teamName: selected.name,
+      })
+      navigate(`/team/${encodeURIComponent(team)}`, { replace: true })
     } catch (e) {
       setErr('Failed to save your team. Please try again.')
     } finally {
@@ -108,8 +114,8 @@ export default function PickTeam() {
             <Autocomplete
               value={team}
               onChange={(text) => { setTeam(text); setErr('') }}
-              options={teamsForSport.map((t) => ({ 
-                value: t.name, label: t.name 
+              options={teamsForSport.map((t) => ({
+                value: t.name, label: t.name
               }))}
               onSelect={(opt) => setTeam(opt.value)}
               placeholder={sportKey ? 'Search teams…' : 'Pick a sport first'}

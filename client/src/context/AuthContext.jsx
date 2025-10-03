@@ -20,7 +20,9 @@ const friendly = (code, msg) => ({
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [prefSport, setPrefSport] = useState(null);
   const [prefTeam, setPrefTeamState] = useState(() => localStorage.getItem('prefTeam') || '')
+  const [prefTeamId, setPrefTeamId] = useState(null);
 
   const userDocRef = (uid) => doc(db, 'users', uid)
 
@@ -30,13 +32,21 @@ export function AuthProvider({ children }) {
       if (u) {
         try {
           const snap = await getDoc(userDocRef(u.uid))
-          const team = snap.exists() ? (snap.data()?.prefTeam || '') : ''
-          setPrefTeamState(team)
+          //const team = snap.exists() ? (snap.data()?.prefTeam || '') : ''
+          //setPrefTeamState(team)
+          if(snap.exists()) {
+            const data = snap.data();
+            setPrefSport(data.prefSport || null);
+            setPrefTeamId(data.prefTeamId || null);
+            setPrefTeamState(data.prefTeam || null);
+          }
         } catch (e) {
           console.error('Failed loading user profile:', e)
         }
       } else {
-        setPrefTeamState('')
+        setPrefTeamState(null);
+        setPrefSport(null);
+        setPrefTeamId(null);
       }
       setLoading(false)
     })
@@ -51,12 +61,20 @@ export function AuthProvider({ children }) {
   const value = useMemo(() => ({
     user,
     prefTeam,
-    async setPrefTeam(team) {
-      setPrefTeamState(team)
+    prefTeamId,
+    prefSport,
+    async setPrefTeam({ sport, teamId, teamName }) {
+      setPrefSport(sport);
+      setPrefTeamId(teamId);
+      setPrefTeamState(teamName);
       if (!user) return
       const ref = userDocRef(user.uid)
       try {
-        await setDoc(ref, { prefTeam: team }, { merge: true })
+        await setDoc(ref, { 
+          prefSport: sport,
+          prefTeamId: teamId,
+          prefTeam: teamName,
+        }, { merge: true })
       } catch (e) {
         console.error('Failed saving preferred team:', e)
         throw e
