@@ -9,6 +9,8 @@ import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import Autocomplete from '../components/Autocomplete.jsx'
 import { SPORTS } from '../lib/sports.js'
+import { useEffect } from "react";
+import axios from "axios";
 
 export default function PickTeam() {
   const [sportKey, setSportKey] = useState('')
@@ -18,16 +20,51 @@ export default function PickTeam() {
   const [err, setErr] = useState('')
   const { setPrefTeam } = useAuth()
   const navigate = useNavigate()
+  const [aflTeams, setAflTeams] = useState([])
+
+  /*
+  * Whenever sportKey changes, this runs.
+  * If user selects afl and afl teams haven't already been loaded
+  * \-> fetch list from backend (Squiggle API wrapper)
+  * Store in aflTeams hook.
+  */
+  useEffect(() => {
+    if (sportKey === "afl" && aflTeams.length === 0) {
+      axios.get("http://localhost:5000/api/squiggle/teams")
+        .then(res => {
+          setAflTeams(res.data.teams)
+          setTeam("");
+        })
+        .catch(err => console.error("Failed to lead AFL teams", err));
+    }
+  }, [sportKey]);
 
   const sportsList = useMemo(() => Object.entries(SPORTS).map(([key, v]) => ({ key, label: v.label })), [])
-  const teamsForSport = useMemo(() => (sportKey ? (SPORTS[sportKey]?.teams || []) : []), [sportKey])
+  
+  /**
+   * Build dropdown list of teams for current sport.
+   * Recalculates when sportKey is changed.
+   */
+  const teamsForSport = useMemo(() => {
+    if (!sportKey) return [];
+    if(sportKey === "afl") return aflTeams;
+    const sport = SPORTS[sportKey];
+
+    if(!sport?.teams) return [];
+
+    return sport.teams.map(t => 
+      typeof t === "string" ? { name: t } : t
+    );
+  }, [sportKey, aflTeams]);
+
+  
 
   const onSubmit = async (e) => {
     e.preventDefault(); setErr('')
     const t = team.trim()
   if (!sportKey) { setErr('Please select a sport from suggestions.'); return }
     if (!t) { setErr('Please select a team.'); return }
-    const valid = teamsForSport.includes(t)
+    const valid = teamsForSport.some(teamObj => teamObj.name === t);
     if (!valid) { setErr('Please choose a team from the list.'); return }
     try {
       setSaving(true)
@@ -71,8 +108,10 @@ export default function PickTeam() {
             <Autocomplete
               value={team}
               onChange={(text) => { setTeam(text); setErr('') }}
-              options={teamsForSport.map((t) => ({ value: t, label: t }))}
-              onSelect={(opt) => setTeam(opt.label)}
+              options={teamsForSport.map((t) => ({ 
+                value: t.name, label: t.name 
+              }))}
+              onSelect={(opt) => setTeam(opt.value)}
               placeholder={sportKey ? 'Search teams…' : 'Pick a sport first'}
               disabled={!sportKey}
               ariaLabel="Select favourite team"

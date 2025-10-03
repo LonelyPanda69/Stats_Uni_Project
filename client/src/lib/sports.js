@@ -21,4 +21,8 @@ export const SPORTS = {
       'RB F1 Team',
     ],
   },
+  afl: {
+    label: 'AFL',
+    teams: null,
+  }
 }
