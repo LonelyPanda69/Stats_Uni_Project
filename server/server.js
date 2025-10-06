@@ -1,12 +1,65 @@
-const express = require('express');
-var cors = require('cors');
-const app = express();
-const squiggleRoute = require('./routes/squiggle');
+// server.js
+import express from "express";
+import cors from "cors";
+import fetch from "node-fetch";
+import { db } from "./firebase/firebaseAdmin.js"; // our new admin config
+import squiggleRoute from "./routes/squiggle.js"; // existing route
 
+const app = express();
 app.use(cors());
 app.use(express.json());
 
-app.use('/api/squiggle', squiggleRoute);
-const PORT = process.env.PORT || 5000;
+// Squiggle API route for afl
+app.use("/api/squiggle", squiggleRoute);
 
-app.listen(PORT, () => console.log(`Server started on port ${PORT}`));
+// New route to fetch & store AFL data in Firestore
+app.get("/api/update/afl", async (req, res) => {
+  try {
+    // include a custom User-Agent as required by Squiggle API
+    const response = await fetch("https://api.squiggle.com.au/?q=teams", {
+      headers: {
+        "User-Agent": "StatNerds (https://github.com/group-project-statnerds)",
+      },
+    });
+
+    const data = await response.json();
+    console.log("Raw API response:", data);
+
+    if (!data || !data.teams || !Array.isArray(data.teams)) {
+      console.error("Invalid API response:", data);
+      return res.status(400).json({ error: "Invalid response from API" });
+    }
+
+    const batch = db.batch();
+    data.teams.forEach((team) => {
+      if (!team.id) return;
+      const docRef = db.collection("afl_teams").doc(team.id.toString());
+      batch.set(docRef, team);
+    });
+
+    await batch.commit();
+    console.log("Firestore write complete");
+    res.json({
+      message: "AFL team data successfully stored in Firestore",
+      count: data.teams.length,
+    });
+  } catch (err) {
+    console.error("Error updating AFL data:", err);
+    res.status(500).json({ error: "Failed to fetch or store AFL data" });
+  }
+});
+
+// mock route to retrieve stored data
+app.get("/api/afl/teams", async (req, res) => {
+  try {
+    const snapshot = await db.collection("afl_teams").get();
+    const teams = snapshot.docs.map((doc) => doc.data());
+    res.json(teams);
+  } catch (err) {
+    console.error("Error reading Firestore:", err);
+    res.status(500).json({ error: "Failed to read AFL teams from Firestore" });
+  }
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

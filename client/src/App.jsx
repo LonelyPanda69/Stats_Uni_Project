@@ -1,29 +1,30 @@
-import { Routes, Route, Link } from 'react-router-dom'
-import { signOut } from 'firebase/auth'
-import { auth } from './lib/firebase.js'
-import useAuthUser from './hooks/useAuthUser.js'
-import Landing from './pages/Landing.jsx'
-import Login from './pages/Login.jsx'
-import Signup from './pages/Signup.jsx'
-import TeamPage from './pages/TeamPage.jsx'
-import PickTeam from './pages/PickTeam.jsx'
-import NotFound from './pages/NotFound.jsx'
-import HomePage from './pages/HomePage.jsx'
-import Navbar from './components/Navbar.jsx'
-import './App.css'
+import { Routes, Route, Link } from "react-router-dom";
+import { signOut } from "firebase/auth";
+import { auth } from "./lib/firebase.js";
+import useAuthUser from "./hooks/useAuthUser.js";
+import Landing from "./pages/Landing.jsx";
+import Login from "./pages/Login.jsx";
+import Signup from "./pages/Signup.jsx";
+import TeamPage from "./pages/TeamPage.jsx";
+import PickTeam from "./pages/PickTeam.jsx";
+import NotFound from "./pages/NotFound.jsx";
+import HomePage from "./pages/HomePage.jsx";
+import Navbar from "./components/Navbar.jsx";
+import AflTeams from "./pages/AflTeams.jsx";
+import "./App.css";
 
-import ProtectedRoute from './components/ProtectedRoute.jsx'
+import ProtectedRoute from "./components/ProtectedRoute.jsx";
 
 export default function App() {
-  const { user, loading } = useAuthUser()
+  const { user, loading } = useAuthUser();
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth)
+      await signOut(auth);
     } catch (e) {
-      console.error('Sign out failed:', e)
+      console.error("Sign out failed:", e);
     }
-  }
+  };
 
   return (
     <>
@@ -39,6 +40,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
           <Route path="/homepage" element={<HomePage />} />
+          <Route path="/afl" element={<AflTeams />} />
 
           <Route
             path="/pick-team"
@@ -62,5 +64,5 @@ export default function App() {
         </Routes>
       )}
     </>
-  )
+  );
 }

@@ -1,25 +1,25 @@
-import { useEffect, useState } from 'react'
-import { auth } from '../lib/firebase.js'
-import { onAuthStateChanged, signOut } from 'firebase/auth'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from "react";
+import { auth } from "../lib/firebase.js";
+import { onAuthStateChanged, signOut } from "firebase/auth";
+import { Link } from "react-router-dom";
 
 export default function Navbar() {
-  const [user, setUser] = useState(null)
+  const [user, setUser] = useState(null);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser)
-    })
-    return () => unsubscribe()
-  }, [])
+      setUser(currentUser);
+    });
+    return () => unsubscribe();
+  }, []);
 
   const handleSignOut = async () => {
     try {
-      await signOut(auth)
+      await signOut(auth);
     } catch (err) {
-      console.error('Error signing out:', err)
+      console.error("Error signing out:", err);
     }
-  }
+  };
 
   return (
     <nav className="nav">
@@ -30,6 +30,7 @@ export default function Navbar() {
         <Link to="/HomePage" className="brand">
           Home
         </Link>
+        <Link to="/afl">AFL Teams</Link>
       </div>
       <div className="links">
         {user ? (
@@ -46,6 +47,5 @@ export default function Navbar() {
         <p>Search</p>
       </div>
     </nav>
-
-  )
+  );
 }
