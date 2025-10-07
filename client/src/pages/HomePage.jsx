@@ -7,13 +7,13 @@ import { getAflLastResult } from "../adapters/aflAdapter.js";
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
-  const [lastResult, setLastResult] = useState(null);
+  const [lastResults, setLastResults] = useState(null);
 
   useEffect(() => {
     async function fetchData() {
       if (prefSport === "afl" && prefTeamId) {
-        const result = await getAflLastResult(prefTeamId);
-        setLastResult(result);
+        const results = await getAflLastResult(prefTeamId);
+        setLastResults(results || []);
       }
     }
     fetchData();
@@ -39,13 +39,14 @@ function HomePage() {
       </p>
       <div>
         <h2>Most Recent Game:</h2>
-        {lastResult ? (
-          <p>
-            {new Date(lastResult.date).toLocaleDateString()} -{" "}
-            {lastResult.score} ({lastResult.outcome})
-          </p>
+        {lastResults.length > 0 ? (
+          lastResults.map((g, i) => (
+            <p key={i}>
+              {new Date(g.date).toLocaleDateString()} - {g.score} ({g.outcome})
+            </p>
+          ))
         ) : (
-          <p>No completed games yet.</p>
+          <p>No completed Games Yet</p>
         )}
       </div>
     </div>

@@ -14,17 +14,24 @@ export async function getAflLastResult(teamId) {
     if(!games || games.length === 0) return null;
 
     games.sort((a, b) => new Date(a.date) - new Date(b.date));
-    const lastGame = games[games.length - 1];
+    const lastThree = games.slice(-3);
 
-    const opponent = lastGame.ateamid === teamId ? lastGame.hteam : lastGame.ateam;
-    let outcome = "Draw";
-    if (lastGame.winnerteamid === teamId) outcome = "Win";
-    else if (lastGame.winner && lastGame.winnerteamid !== teamId) outcome = "Loss";
+    const mapGame = (game) => {
+        const isAway = game.ateamid === teamId;
+        const opponent = isAway ? game.hteam : game.ateam;
 
-    return {
-        date: lastGame.date,
-        opponent,
-        score: `${lastGame.hteam} ${lastGame.hscore} – ${lastGame.ateam} ${lastGame.ascore}`,
-        outcome
+        let outcome = "Draw";
+        if(game.winnerteamid === teamId) outcome = "Win";
+        else if (game.winner && game.winnderteamid !== teamId) outcome = "Loss";
+
+        return {
+            date: game.date,
+            opponent,
+            score: `${game.hteam} ${game.hscore} - ${game.ateam} ${game.ascore}`,
+            outcome,
+        };
     };
+
+    const results = lastThree.map(mapGame).reverse();
+    return results;
 }
