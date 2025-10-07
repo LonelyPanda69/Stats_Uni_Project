@@ -7,7 +7,7 @@ import { getAflLastResult } from "../adapters/aflAdapter.js";
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
-  const [lastResults, setLastResults] = useState(null);
+  const [lastResults, setLastResults] = useState([]);
 
   useEffect(() => {
     async function fetchData() {
@@ -32,19 +32,38 @@ function HomePage() {
 
   return (
     <div>
-      <h1>Welcome, {user.displayName || user.email}!</h1>
+      <h1>Welcome, {user.displayName || user.email}</h1>
       <p>
-        Your favourite team: {prefTeamName || "Not set"} (
+        Your favourite team is {prefTeamName || "Not set"} (
         {prefSport ? prefSport.toUpperCase() : "N/A"})
       </p>
-      <div>
-        <h2>Most Recent Game:</h2>
+      <div className="mt-5">
+        <h2>Most Recent Games:</h2>
         {lastResults.length > 0 ? (
-          lastResults.map((g, i) => (
-            <p key={i}>
-              {new Date(g.date).toLocaleDateString()} - {g.score} ({g.outcome})
-            </p>
-          ))
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            {lastResults.map((g, i) => (
+              <div
+                key={i}
+                className="bg-gray-500 rounded shadow p-4 flex flex-col items-start"
+              >
+                <span className="text-lg font-semibold">
+                  Round {g.round}, Played on: {new Date(g.date).toLocaleDateString()}
+                </span>
+                <span className="text-gray-700">Score: {g.score}</span>
+                <span
+                  className={
+                    g.outcome === "Win"
+                      ? "text-green-600 font-bold"
+                      : g.outcome === "Loss"
+                        ? "text-red-600 font-bold"
+                        : "text-yellow-600 font-bold"
+                  }
+                >
+                  {g.outcome}
+                </span>
+              </div>
+            ))}
+          </div>
         ) : (
           <p>No completed Games Yet</p>
         )}

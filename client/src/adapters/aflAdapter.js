@@ -19,6 +19,7 @@ export async function getAflLastResult(teamId) {
     const mapGame = (game) => {
         const isAway = game.ateamid === teamId;
         const opponent = isAway ? game.hteam : game.ateam;
+        const round = game.round;
 
         let outcome = "Draw";
         if(game.winnerteamid === teamId) outcome = "Win";
@@ -29,9 +30,10 @@ export async function getAflLastResult(teamId) {
             opponent,
             score: `${game.hteam} ${game.hscore} - ${game.ateam} ${game.ascore}`,
             outcome,
+            round,
         };
     };
 
-    const results = lastThree.map(mapGame).reverse();
+    const results = lastThree.map(mapGame);
     return results;
 }
