@@ -1,6 +1,9 @@
 import express from "express";
 import axios from "axios";
+import NodeCache from "node-cache";
+
 const router = express.Router();
+const cache = new NodeCache({ stdTTL: 3600 }); //1 hour
 
 router.get('/teams', async (req, res) => {
     try {
@@ -36,7 +39,13 @@ router.get('/game/:year', async (req, res) => {
 
 router.get('/games', async (req, res) => {
     const {year, team, round, complete } = req.query;
+    const cacheKey = `games_${year || "any"}_${team || "any"}_${complete || "all"}`;
     try {
+        const cached = cache.get(cacheKey);
+        if (cached) {
+            console.log(`serving from cache: ${cacheKey}`);
+            return res.json(cached);
+        }
         const url = new URL('https://api.squiggle.com.au/');
         url.searchParams.set('q', 'games');
         if (year) url.searchParams.set('year', year);
@@ -51,6 +60,11 @@ router.get('/games', async (req, res) => {
                 'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
             }
         });
+
+        //Cache retrieved data
+        cache.set(cacheKey, response.data);
+        console.log(`Cached new result: ${cacheKey}`);
+
         res.json(response.data);
     } catch (err) {
         console.error("Error fetch AFL games:", err.message);

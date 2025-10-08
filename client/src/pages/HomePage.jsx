@@ -42,7 +42,7 @@ function HomePage() {
       .catch((err) => {
         console.error("Error: ", err);
       });
-  }, []);
+  }, [prefTeamId]);
 
   if (!user) return <p>Please Log in for a personalised homepage.</p>;
   if (!profile) return <p>Loading your homepage...</p>;
@@ -50,7 +50,7 @@ function HomePage() {
   return (
     <div>
       <h1>Welcome, {user.displayName || user.email}</h1>
-      {team.logo && (
+      {team && team.logo && (
               <img
                 src={`https://squiggle.com.au${team.logo}`}
                 alt={team.name}
