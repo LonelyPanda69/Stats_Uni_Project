@@ -38,7 +38,7 @@ export default function AflTeams() {
             <h2 className="font-semibold">{team.name}</h2>
             {team.logo && (
               <img
-                src={team.logo}
+                src={`https://squiggle.com.au${team.logo}`}
                 alt={team.name}
                 className="w-16 h-16 object-contain mt-2"
               />
