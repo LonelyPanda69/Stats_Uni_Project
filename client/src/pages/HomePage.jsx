@@ -50,14 +50,15 @@ function HomePage() {
   return (
     <div>
       <h1>Welcome, {user.displayName || user.email}</h1>
-      {team && team.logo && (
+      
+      <p className="flex items-center gap-3 justify-center">
+        {team && team.logo && (
               <img
                 src={`https://squiggle.com.au${team.logo}`}
                 alt={team.name}
                 className="w-16 h-16 object-contain mt-2"
               />
             )}
-      <p>
         Your favourite team is {prefTeamName || "Not set"} (
         {prefSport ? prefSport.toUpperCase() : "N/A"})
       </p>
@@ -91,6 +92,9 @@ function HomePage() {
         ) : (
           <p>No completed Games Yet</p>
         )}
+      </div>
+      <div className="pt-5">
+        <button>Explore more Sydney Swans stats here!</button>
       </div>
     </div>
   );
