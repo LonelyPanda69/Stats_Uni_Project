@@ -61,5 +61,22 @@ app.get("/api/afl/teams", async (req, res) => {
   }
 });
 
+//Get specified afl team.
+app.get("/api/afl/teams/:teamId", async (req, res) => {
+  try {
+    const { teamId } = req.params;
+    const docRef = db.collection("afl_teams").doc(teamId);
+    const docSnap = await docRef.get();
+    
+    if(!docSnap.exists) {
+      return res.status(404).json({ error: "Team not found" });
+    }
+    res.json(docSnap.data());
+  } catch (err) {
+    console.error("Error reading Firestore:", err);
+    res.status(500).json({ error: "Failed to read AFL team from Firestore" });
+  }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

@@ -8,7 +8,10 @@ function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
   const [lastResults, setLastResults] = useState([]);
+  const [team, setTeam] = useState(null);
 
+  //Used to update based on user.
+  //Add if statements for each sport that will call to it's API
   useEffect(() => {
     async function fetchData() {
       if (prefSport === "afl" && prefTeamId) {
@@ -17,7 +20,7 @@ function HomePage() {
       }
     }
     fetchData();
-  }, [prefSport, prefTeamId]);
+  }, [prefSport]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -27,12 +30,33 @@ function HomePage() {
     });
   }, [user]);
 
+    useEffect(() => {
+    fetch(`/api/afl/teams/${prefTeamId}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch pref afl team");
+        return res.json();
+      })
+      .then((data) => {
+        setTeam(data);
+      })
+      .catch((err) => {
+        console.error("Error: ", err);
+      });
+  }, []);
+
   if (!user) return <p>Please Log in for a personalised homepage.</p>;
   if (!profile) return <p>Loading your homepage...</p>;
 
   return (
     <div>
       <h1>Welcome, {user.displayName || user.email}</h1>
+      {team.logo && (
+              <img
+                src={`https://squiggle.com.au${team.logo}`}
+                alt={team.name}
+                className="w-16 h-16 object-contain mt-2"
+              />
+            )}
       <p>
         Your favourite team is {prefTeamName || "Not set"} (
         {prefSport ? prefSport.toUpperCase() : "N/A"})
