@@ -2,21 +2,26 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
-import { getAflLastResult } from "../adapters/aflAdapter.js";
+import { getAflLastResult, getAflStandings } from "../adapters/aflAdapter.js";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
   const [lastResults, setLastResults] = useState([]);
   const [team, setTeam] = useState(null);
+  const [standings, setStandings] = useState([]);
 
   //Used to update based on user.
   //Add if statements for each sport that will call to it's API
+  //Look at aflAdapter and make the outputs match
+  //  \-> This will mean we don't have to change the HTML.
   useEffect(() => {
     async function fetchData() {
       if (prefSport === "afl" && prefTeamId) {
         const results = await getAflLastResult(prefTeamId);
+        const standingsResults = await getAflStandings();
         setLastResults(results || []);
+        setStandings(standingsResults || []);
       }
     }
     fetchData();
@@ -30,7 +35,7 @@ function HomePage() {
     });
   }, [user]);
 
-    useEffect(() => {
+  useEffect(() => {
     fetch(`/api/afl/teams/${prefTeamId}`)
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch pref afl team");
@@ -48,54 +53,78 @@ function HomePage() {
   if (!profile) return <p>Loading your homepage...</p>;
 
   return (
-    <div>
-      <h1>Welcome, {user.displayName || user.email}</h1>
-      
-      <p className="flex items-center gap-3 justify-center">
-        {team && team.logo && (
-              <img
-                src={`https://squiggle.com.au${team.logo}`}
-                alt={team.name}
-                className="w-16 h-16 object-contain mt-2"
-              />
-            )}
-        Your favourite team is {prefTeamName || "Not set"} (
-        {prefSport ? prefSport.toUpperCase() : "N/A"})
-      </p>
-      <div className="mt-5">
-        <h2>Most Recent Games:</h2>
-        {lastResults.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-            {lastResults.map((g, i) => (
-              <div
-                key={i}
-                className="bg-gray-500 rounded shadow p-4 flex flex-col items-start"
-              >
-                <span className="text-lg font-semibold">
-                  Round {g.round}, Played on: {new Date(g.date).toLocaleDateString()}
-                </span>
-                <span className="text-gray-700">Score: {g.score}</span>
-                <span
-                  className={
-                    g.outcome === "Win"
-                      ? "text-green-600 font-bold"
-                      : g.outcome === "Loss"
-                        ? "text-red-600 font-bold"
-                        : "text-yellow-600 font-bold"
-                  }
+    <div className="flex flex-col md:flex-row gap-6">
+      <div className="flex-1">
+        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>
+
+        <p className="flex items-center gap-3 justify-center mb-4">
+          {team && team.logo && (
+            <img
+              src={`https://squiggle.com.au${team.logo}`}
+              alt={team.name}
+              className="w-16 h-16 object-contain mt-2"
+            />
+          )}
+          Your favourite team is {prefTeamName || "Not set"} (
+          {prefSport ? prefSport.toUpperCase() : "N/A"})
+        </p>
+        <div className="mt-5">
+          <h2 className="text-xl font-semibold mb-2">Most Recent Games:</h2>
+          {lastResults.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {lastResults.map((g, i) => (
+                <div
+                  key={i}
+                  className="bg-gray-500 rounded shadow p-4 flex flex-col items-start"
                 >
-                  {g.outcome}
-                </span>
-              </div>
+                  <span className="text-lg font-semibold">
+                    Round {g.round}, Played on: {new Date(g.date).toLocaleDateString()}
+                  </span>
+                  <span className="text-gray-700">Score: {g.score}</span>
+                  <span
+                    className={
+                      g.outcome === "Win"
+                        ? "text-green-600 font-bold"
+                        : g.outcome === "Loss"
+                          ? "text-red-600 font-bold"
+                          : "text-yellow-600 font-bold"
+                    }
+                  >
+                    {g.outcome}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>No completed Games Yet</p>
+          )}
+        </div>
+        <div className="pt-5">
+          <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Explore more {prefTeamName} stats here!</button>
+        </div>
+      </div>
+      <aside className="w-full md:w-72 bg-gray-100 dark:bg-gray-800 rounded-lg shadow p-4 h-fit md:sticky md:top-6">
+        <h2 className="text-xl font-bold mb-3 text-center">{prefSport} Ladder</h2>
+        {standings.length > 0 ? (
+          <ul className="divide-y divide-gray-300 dark:divide-gray-700">
+            {standings.map((t, i) => (
+              <li
+                key={i}
+                className={`flex justify-center py-1 px-2 rounded ${t.team === prefTeamName
+                    ? "border border-white font-semibold"
+                    : ""
+                  }`}
+              >
+                <span>{t.rank}.</span>
+                <span className="truncate w-24 text-right">{t.team}</span>
+                <span>{t.points}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          <p>No completed Games Yet</p>
+          <p className="text-sm text-center text-gray-500">Loading Ladder...</p>
         )}
-      </div>
-      <div className="pt-5">
-        <button>Explore more Sydney Swans stats here!</button>
-      </div>
+      </aside>
     </div>
   );
 }

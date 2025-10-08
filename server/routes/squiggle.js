@@ -72,4 +72,31 @@ router.get('/games', async (req, res) => {
     }
 })
 
+router.get('/standings', async (req, res) => {
+    const today = new Date().toISOString().split("T")[0];
+    const cacheKey = `standings_${today}`;  
+    try {
+        const cached = cache.get(cacheKey);
+        if(cached) {
+            console.log(`serving from cache: ${cacheKey}`)
+            return res.json(cached);
+        }
+        const url = new URL('https://api.squiggle.com.au/?q=standings')
+        
+        const response = await axios.get(url.toString(), {
+            headers: {
+                'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
+            }
+        });
+
+        cache.set(cacheKey, response.data);
+        console.log(`Cached new result: ${cacheKey}`);
+        res.json(response.data);
+
+    } catch (err) {
+        console.error("Error fetch AFL games:", err.message);
+        res.status(500).json({ error: 'Failed to fetch games from Squiggle' });
+    }
+})
+
 export default router;
