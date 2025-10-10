@@ -56,6 +56,7 @@ export async function getAflStandings() {
             draws: t.draws,
             points: t.pts,
             percentage: t.percentage,
+            abbrv: t.abbrev,
         }));
         console.log("AFL standings retrieved: ", standings.length, "teams");
         return standings;

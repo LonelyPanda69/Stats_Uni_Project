@@ -103,6 +103,7 @@ function HomePage() {
           <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Explore more {prefTeamName} stats here!</button>
         </div>
       </div>
+      {/* Ladder */}
       <aside className="w-full md:w-72 bg-gray-100 dark:bg-gray-800 rounded-lg shadow p-4 h-fit md:sticky md:top-6">
         <h2 className="text-xl font-bold mb-3 text-center">{prefSport} Ladder</h2>
         {standings.length > 0 ? (
@@ -110,7 +111,7 @@ function HomePage() {
             {standings.map((t, i) => (
               <li
                 key={i}
-                className={`flex justify-center py-1 px-2 rounded ${t.team === prefTeamName
+                className={`flex justify-evenly py-1 px-2 rounded ${t.team === prefTeamName
                     ? "border border-white font-semibold"
                     : ""
                   }`}
