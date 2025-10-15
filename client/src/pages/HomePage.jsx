@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
 import { getAflLastResult, getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
+import { Link } from "react-router-dom";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
@@ -130,7 +131,9 @@ function HomePage() {
           )}
         </div>
         <div className="pt-5">
-          <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Explore more {prefTeamName} stats here!</button>
+          <Link to={`/${prefSport}/team/${prefTeamId}`}>
+            <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Explore more {prefTeamName} stats here!</button>
+          </Link>
         </div>
       </div>
       {/* Ladder */}
