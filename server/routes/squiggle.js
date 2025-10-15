@@ -26,6 +26,45 @@ router.get('/teams', async (req, res) => {
     }
 });
 
+
+router.get('/teams/:id', async (req, res) => {
+    const { id } = req.params;
+    const cacheKey = `team_${id}`;
+    try {
+        const cached = cache.get(cacheKey);
+        if(cached) {
+            console.log(`serving from cache: ${cacheKey}`);
+            return res.json(cached);
+        }
+        const url = new URL('https://api.squiggle.com.au/');
+        url.searchParams.set('q', 'teams');
+        url.searchParams.set('team', id);
+        console.log("Squiggle URL:", url.toString());
+
+        const response = await axios.get(url.toString(), {
+            headers: {
+                'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
+            }
+        });
+        const data = {
+            label: "AFL",
+            teams: response.data.teams.map(team => ({
+                id: team.id,
+                name: team.name,
+                abbrev: team.abbrev,
+                logo: team.logo
+            })),
+        }
+        cache.set(cacheKey, data);
+        console.log(`Cached new result: ${cacheKey}`);
+
+        res.json(data);
+    } catch (err) {
+        console.error("Error fetching AFL teams: ", err.message)
+        res.status(500).json({error: 'Failed to fetch teams from squiggle'});
+    }
+});
+
 router.get('/game/:year', async (req, res) => {
     const { year } = req.params;
     try {

@@ -11,6 +11,7 @@ import NotFound from "./pages/NotFound.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AflTeams from "./pages/AflTeams.jsx";
+import IndividualAflTeams from "./pages/InidividualAflTeams.jsx";
 import "./App.css";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -41,6 +42,7 @@ export default function App() {
           <Route path="/signup" element={<Signup />} />
           <Route path="/homepage" element={<HomePage />} />
           <Route path="/afl" element={<AflTeams />} />
+          <Route path="/afl/team/:id" element={<IndividualAflTeams />} />
 
           <Route
             path="/pick-team"
