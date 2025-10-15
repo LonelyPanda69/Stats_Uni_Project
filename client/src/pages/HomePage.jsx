@@ -2,14 +2,15 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
-import { getAflLastResult, getAflStandings } from "../adapters/aflAdapter.js";
+import { getAflLastResult, getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
   const [lastResults, setLastResults] = useState([]);
-  const [team, setTeam] = useState(null);
+  const [team, setTeam] = useState(null)
   const [standings, setStandings] = useState([]);
+  const [fixture, setFixture] = useState([]);
 
   //Used to update based on user.
   //Add if statements for each sport that will call to it's API
@@ -20,8 +21,10 @@ function HomePage() {
       if (prefSport === "afl" && prefTeamId) {
         const results = await getAflLastResult(prefTeamId);
         const standingsResults = await getAflStandings();
+        const fixtureResults = await getUpcomingFixtures(prefTeamId);
         setLastResults(results || []);
         setStandings(standingsResults || []);
+        setFixture(fixtureResults || []);
       }
     }
     fetchData();
@@ -68,6 +71,7 @@ function HomePage() {
           Your favourite team is {prefTeamName || "Not set"} (
           {prefSport ? prefSport.toUpperCase() : "N/A"})
         </p>
+        {/* Recent Results */}
         <div className="mt-5">
           <h2 className="text-xl font-semibold mb-2">Most Recent Games:</h2>
           {lastResults.length > 0 ? (
@@ -97,6 +101,32 @@ function HomePage() {
             </div>
           ) : (
             <p>No completed Games Yet</p>
+          )}
+        </div>
+        {/* Upcoming Fixtures */}
+        <div className="mt-5">
+          <h2 className="text-xl font-semibold mb-2">Upcoming Games:</h2>
+          {fixture && fixture.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+              {fixture.map((g, i) => (
+                <div
+                  key={i}
+                  className="bg-gray-500 rounded shadow p-4 flex flex-col items-start"
+                >
+                  <span className="text-lg font-semibold">
+                    Round {g.round}, - {new Date(g.date).toLocaleDateString()}
+                  </span>
+                  <span className="text-gray-600">
+                    vs {g.opponent}
+                  </span>
+                  <span className="text-gray-500 text-sm">
+                    Venue: {g.venue}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p>No Upcoming Matches</p>
           )}
         </div>
         <div className="pt-5">

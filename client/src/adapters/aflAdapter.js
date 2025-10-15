@@ -65,3 +65,43 @@ export async function getAflStandings() {
         return [];
     }
 }
+
+export async function getUpcomingFixtures(teamId) {
+
+    try {
+        const params = { team: teamId };
+        console.log("Fetching AFL fixture with:", params);
+
+        const res = await axios.get(`http://localhost:5000/api/squiggle/fixture/${teamId}`);
+        console.log("Raw response from backend:", res.data);
+        const games = res.data?.games || [];
+        if (games.length === 0) {
+            console.log("No upcoming games found");
+            return null;
+        };
+
+        games.sort((a, b) => new Date(a.date) - new Date(b.date));
+        const nextThree = games.slice(0, 3);
+        const fixtures = nextThree.map((game) => {
+            const isAway = game.ateamid === teamId;
+            const opponent = isAway ? game.hteam : game.ateam;
+            const round = game.round;
+            const venue = game.venue || "TBC";
+            return {
+                date: game.date,
+                opponent,
+                round,
+                venue,
+                hteam: game.hteam,
+                ateam: game.ateam,
+                hscore: game.hscore,
+                ascore: game.ascore,
+                completed: game.complete,
+            };
+        });
+        return fixtures;
+    } catch (err) {
+        console.error("Error fetching AFL fixtures: ", err.message);
+        return null;
+    }
+}

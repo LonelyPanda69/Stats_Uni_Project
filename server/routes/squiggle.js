@@ -138,4 +138,34 @@ router.get('/standings', async (req, res) => {
     }
 })
 
+router.get('/fixture/:teamId', async (req, res) => {
+    const { teamId } = req.params;
+    const cacheKey = `fixture_${teamId}`;
+    try {
+        const cached = cache.get(cacheKey);
+        if(cached) {
+            console.log(`serving from fixture cache: ${cacheKey}`);
+            return res.json(cached);
+        }
+        const url = new URL('https://api.squiggle.com.au/?q=games');
+        url.searchParams.set('team', teamId);
+        url.searchParams.set('complete', "!100");
+
+        console.log("Squiggle URL:", url.toString());
+
+        const response = await axios.get(url.toString(), {
+            headers: {
+                'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
+            }
+        });
+        cache.set(cacheKey, response.data);
+        console.log(`Cached new fixture: ${cacheKey}`);
+        res.json(response.data);
+    }
+    catch (err) {
+        console.error("Error fetch AFL fixture:", err.message);
+        res.status(500).json({ error: 'Failed to fetch fixtures from Squiggle' });
+    }
+})
+
 export default router;
