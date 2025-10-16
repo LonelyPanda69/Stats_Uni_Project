@@ -10,4 +10,6 @@ admin.initializeApp({
   projectId: "statnerds-da823",
 });
 
+db.settings({ ignoreUndefinedProperties: true });
+
 export const db = admin.firestore();
