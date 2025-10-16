@@ -11,6 +11,7 @@ import NotFound from "./pages/NotFound.jsx";
 import HomePage from "./pages/HomePage.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AflTeams from "./pages/AflTeams.jsx";
+import NFLTeams from "./pages/NflTeams.jsx";
 import IndividualAflTeams from "./pages/InidividualAflTeams.jsx";
 import "./App.css";
 
@@ -43,7 +44,7 @@ export default function App() {
           <Route path="/homepage" element={<HomePage />} />
           <Route path="/afl" element={<AflTeams />} />
           <Route path="/afl/team/:id" element={<IndividualAflTeams />} />
-
+          <Route path="/nfl" element={<NFLTeams />} />
           <Route
             path="/pick-team"
             element={
