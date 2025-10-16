@@ -21,6 +21,7 @@ export default function PickTeam() {
   const { setPrefTeam } = useAuth();
   const navigate = useNavigate();
   const [aflTeams, setAflTeams] = useState([]);
+  const [NflTeams, setNflTeams] = useState([]);
 
   /*
    * Whenever sportKey changes, this runs.
@@ -38,7 +39,19 @@ export default function PickTeam() {
         })
         .catch((err) => console.error("Failed to lead AFL teams", err));
     }
-  }, [sportKey]);
+    if (sportKey === "nfl" && NflTeams.length === 0) {
+      axios
+        .get("http://localhost:5000/api/nfl/teams")
+        .then((res) => {
+          const sorted = res.data.sort((a, b) =>
+            (a.displayName || a.name).localeCompare(b.displayName || b.name)
+          );
+          setNflTeams(sorted);
+          setTeam("");
+        })
+        .catch((err) => console.error("Failed to load NFL teams", err));
+    }
+  }, [sportKey, aflTeams.length, NflTeams.length]);
 
   const sportsList = useMemo(
     () => Object.entries(SPORTS).map(([key, v]) => ({ key, label: v.label })),
@@ -51,13 +64,19 @@ export default function PickTeam() {
    */
   const teamsForSport = useMemo(() => {
     if (!sportKey) return [];
+
     if (sportKey === "afl") return aflTeams;
+    if (sportKey === "nfl") {
+      return NflTeams.map((t) => ({
+        id: t.id,
+        name: t.displayName || t.name,
+      }));
+    }
+
     const sport = SPORTS[sportKey];
-
     if (!sport?.teams) return [];
-
     return sport.teams.map((t) => (typeof t === "string" ? { name: t } : t));
-  }, [sportKey, aflTeams]);
+  }, [sportKey, aflTeams, NflTeams]);
 
   const onSubmit = async (e) => {
     e.preventDefault();
