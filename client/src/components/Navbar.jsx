@@ -34,9 +34,6 @@ export default function Navbar() {
         <Link to="/nfl" className="hover:underline">
           NFL
         </Link>
-        <Link to="/nba" className="hover:underline">
-          NBA
-        </Link>
       </div>
 
       <div className="links">
