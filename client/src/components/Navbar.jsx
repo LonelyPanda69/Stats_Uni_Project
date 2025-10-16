@@ -34,6 +34,9 @@ export default function Navbar() {
         <Link to="/nfl" className="hover:underline">
           NFL
         </Link>
+        <Link to="/f1" className="hover:underline">
+          F1 Teams
+        </Link>
       </div>
       <div className="links">
         {user ? (

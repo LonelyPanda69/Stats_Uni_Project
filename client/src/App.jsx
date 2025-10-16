@@ -14,6 +14,7 @@ import AflTeams from "./pages/AflTeams.jsx";
 import NFLTeams from "./pages/NflTeams.jsx";
 import IndividualAflTeams from "./pages/InidividualAflTeams.jsx";
 import NFLTeamDetails from "./pages/NflTeamDetails";
+import F1Teams from "./pages/F1Teams.jsx";
 import "./App.css";
 
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
@@ -46,6 +47,7 @@ export default function App() {
           <Route path="/afl" element={<AflTeams />} />
           <Route path="/afl/team/:id" element={<IndividualAflTeams />} />
           <Route path="/nfl" element={<NFLTeams />} />
+          <Route path="/f1" element={<F1Teams />} />
           <Route path="/nfl/team/:teamId" element={<NFLTeamDetails />} />
           <Route
             path="/pick-team"
