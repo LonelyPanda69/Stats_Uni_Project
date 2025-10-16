@@ -85,4 +85,21 @@ router.get("/teams", async (req, res) => {
   }
 });
 
+router.get("/team/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const response = await axios.get(`${BASE_URL}/nfl-team-info/v1/data`, {
+      params: { id },
+      headers: {
+        "x-rapidapi-host": "nfl-api-data.p.rapidapi.com",
+        "x-rapidapi-key": RAPID_API_KEY,
+      },
+    });
+    res.json(response.data.team);
+  } catch (err) {
+    console.error("Error fetching NFL team info:", err.message);
+    res.status(500).json({ error: "Failed to fetch team info" });
+  }
+});
+
 export default router;
