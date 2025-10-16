@@ -112,7 +112,7 @@ export default function IndividualF1Teams() {
                     
                     <h3 className="font-bold text-lg">{driver.full_name}</h3>
                     <p className="text-gray-600">Country: {driver.country_code}</p>
-                    <p className="text-gray-600 text-sm">TV Name: {driver.broadcast_name}</p>
+                    {/* add more driver details here  */}
                   </div>
                 </div>
               </div>
