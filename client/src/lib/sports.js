@@ -28,4 +28,7 @@ export const SPORTS = {
   nfl: {
     label: "NFL",
   },
+  nba: {
+    label: "NBA",
+  },
 };
