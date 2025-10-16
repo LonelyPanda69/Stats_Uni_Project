@@ -4,10 +4,14 @@ import cors from "cors";
 import fetch from "node-fetch";
 import { db } from "./firebase/firebaseAdmin.js"; // our new admin config
 import squiggleRoute from "./routes/squiggle.js"; // existing route
+import nflRoute from "./routes/rapidnfl.js";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+// nfl route
+app.use("/api/nfl", nflRoute);
 
 // Squiggle API route for afl
 app.use("/api/squiggle", squiggleRoute);
@@ -67,8 +71,8 @@ app.get("/api/afl/teams/:teamId", async (req, res) => {
     const { teamId } = req.params;
     const docRef = db.collection("afl_teams").doc(teamId);
     const docSnap = await docRef.get();
-    
-    if(!docSnap.exists) {
+
+    if (!docSnap.exists) {
       return res.status(404).json({ error: "Team not found" });
     }
     res.json(docSnap.data());
