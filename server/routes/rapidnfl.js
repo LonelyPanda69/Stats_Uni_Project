@@ -11,7 +11,10 @@ const BASE_URL = "https://nfl-api-data.p.rapidapi.com";
 
 // Fetch all teams and store in Firestore
 router.get("/update-teams", async (req, res) => {
-  const teamIds = Array.from({ length: 32 }, (_, i) => i + 1);
+  const teamIds = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
+    22, 23, 24, 25, 26, 27, 28, 29, 30, 33, 34,
+  ];
 
   const batch = db.batch();
   const storedTeams = [];
@@ -35,13 +38,13 @@ router.get("/update-teams", async (req, res) => {
 
         // basic team info
         const basicTeam = {
-          id: team.id,
-          abbreviation: team.abbreviation,
-          name: team.name,
-          location: team.location,
-          displayName: team.displayName,
-          color: team.color,
-          logo: team.logo,
+          id: team.id ?? id,
+          abbreviation: team.abbreviation ?? "",
+          name: team.name ?? team.displayName ?? "",
+          location: team.location ?? "",
+          displayName: team.displayName ?? "",
+          color: team.color ?? "#000000",
+          logo: team.logo ?? "",
           record: team.recordSummary || "N/A",
           divisionStanding: team.standingSummary || "N/A",
           seasonSummary: team.seasonSummary || "N/A",
