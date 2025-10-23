@@ -14,7 +14,7 @@ import AflTeams from "./pages/AflTeams.jsx";
 import NFLTeams from "./pages/NflTeams.jsx";
 import IndividualAflTeams from "./pages/InidividualAflTeams.jsx";
 import NFLTeamDetails from "./pages/NflTeamDetails";
-import NBA from "./pages/NBA.jsx";
+import NBA from "./pages/nba.jsx";
 import NBATeam from "./pages/NBATeam.jsx";
 import F1Teams from "./pages/F1Teams.jsx";
 import IndividualF1Teams from "./pages/F1IndividualTeams.jsx";
