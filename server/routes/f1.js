@@ -53,4 +53,72 @@ router.get("/teams", async (_req, res) => {
   }
 });
 
+// /api/f1/teams/:id
+router.get("/teams/:id", async (req, res) => {
+  const { id } = req.params; // id is team name in lowercase with underscores
+  const key = `f1_team_${id}`;
+  try {
+    const hit = cache.get(key);
+    if (hit) {
+      console.log("[F1] cache hit: ", key);
+      return res.json(hit);
+    }
+
+    const teamsHit = cache.get("f1_teams_latest");
+    if (teamsHit?.teams?.length) {
+      const found = teamsHit.teams.find((t) => String(t.id) === String(id));
+      if (found) {
+        const payload = { label: "F1", team: found };
+        cache.set(key, payload);
+        console.log("[F1] team served from teams cache: ", id);
+        return res.json(payload);
+      }
+    }
+
+    // Fallback: fetch drivers and construct the team directly
+    const r = await axios.get("https://api.openf1.org/v1/drivers", {
+      params: { session_key: "latest" },
+      timeout: 10000,
+    });
+
+    const drivers = Array.isArray(r.data) ? r.data : [];
+    const match = drivers.filter((d) => {
+      const teamName = d?.team_name;
+      if (!teamName) return false;
+      const slug = teamName.toLowerCase().replace(/\s+/g, "_");
+      return slug === id;
+    });
+
+    if (match.length === 0) {
+      return res.status(404).json({ error: "Team not found" });
+    }
+
+    const teamName = match[0].team_name;
+    const teamColour = match[0]?.team_colour || null;
+    const team = {
+      id,
+      name: teamName,
+      team_colour: teamColour,
+      drivers: match.map((d) => ({
+        number: d?.driver_number ?? null,
+        full_name: d?.full_name ?? null,
+        first_name: d?.first_name ?? null,
+        last_name: d?.last_name ?? null,
+        name_acronym: d?.name_acronym ?? null,
+        country_code: d?.country_code ?? null,
+        headshot_url: d?.headshot_url ?? null,
+        broadcast_name: d?.broadcast_name ?? null,
+      })),
+    };
+
+    const payload = { label: "F1", team };
+    cache.set(key, payload);
+    console.log("[F1] cache set: ", key);
+    res.json(payload);
+  } catch (e) {
+    console.error("[F1] /teams/:id error:", e?.response?.data || e.message);
+    res.status(500).json({ error: "Failed to fetch F1 team" });
+  }
+});
+
 export default router;
