@@ -4,7 +4,6 @@ import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
 import { getAflLastResult, getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
 import { Link, useNavigate } from "react-router-dom";
-import Autocomplete from "../components/Autocomplete.jsx";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
@@ -13,9 +12,6 @@ function HomePage() {
   const [team, setTeam] = useState(null)
   const [standings, setStandings] = useState([]);
   const [fixture, setFixture] = useState([]);
-  const [q, setQ] = useState("");
-  const [searchOptions, setSearchOptions] = useState([]);
-  const [searchLoading, setSearchLoading] = useState(false);
   const navigate = useNavigate();
 
   //Used to update based on user.
@@ -58,69 +54,6 @@ function HomePage() {
       });
   }, [prefTeamId]);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setSearchLoading(true);
-        const tasks = [
-          fetch("/api/afl/teams").then(async (r) => {
-            if (!r.ok) throw new Error("afl");
-            const arr = await r.json();
-            return (arr || []).map((t) => ({
-              sport: "AFL",
-              id: String(t.id ?? t.teamId ?? ""),
-              label: `${t.name || t.team || "Unknown"} · AFL`,
-              value: `/afl/team/${t.id ?? t.teamId}`,
-            }));
-          }).catch(() => []),
-          fetch("/api/nfl/teams").then(async (r) => {
-            if (!r.ok) throw new Error("nfl");
-            const arr = await r.json();
-            return (arr || []).map((t) => ({
-              sport: "NFL",
-              id: String(t.id),
-              label: `${t.displayName || t.name || "Unknown"} · NFL`,
-              value: `/nfl/team/${t.id}`,
-            }));
-          }).catch(() => []),
-          fetch("/api/nba/teams").then(async (r) => {
-            if (!r.ok) throw new Error("nba");
-            const obj = await r.json();
-            const teams = obj?.teams || [];
-            return teams.map((t) => ({
-              sport: "NBA",
-              id: String(t.id),
-              label: `${t.name || "Unknown"} · NBA`,
-              value: `/nba/${t.id}`,
-            }));
-          }).catch(() => []),
-          fetch("/api/f1/teams").then(async (r) => {
-            if (!r.ok) throw new Error("f1");
-            const obj = await r.json();
-            const teams = obj?.teams || [];
-            return teams.map((t) => ({
-              sport: "F1",
-              id: String(t.id),
-              label: `${t.name || "Unknown"} · F1`,
-              value: `/f1/team/${t.id}`,
-            }));
-          }).catch(() => []),
-        ];
-
-        const settled = await Promise.allSettled(tasks);
-        if (!alive) return;
-        const all = settled.flatMap((s) => (s.status === "fulfilled" ? s.value : []));
-        all.sort((a, b) => a.label.localeCompare(b.label));
-        setSearchOptions(all);
-      } catch (_) {
-        if (alive) setSearchOptions([]);
-      } finally {
-        if (alive) setSearchLoading(false);
-      }
-    })();
-    return () => { alive = false; };
-  }, []);
 
   if (!user) return <p>Please Log in for a personalised homepage.</p>;
   if (!profile) return <p>Loading your homepage...</p>;
@@ -128,25 +61,7 @@ function HomePage() {
   return (
     <div className="flex flex-col md:flex-row gap-6">
       <div className="flex-1">
-        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>
-
-        {/* Searchbar */}
-        <div className="mb-6">
-          <div className="max-w-xl mx-auto">
-            <Autocomplete
-              value={q}
-              onChange={setQ}
-              options={searchOptions}
-              onSelect={(opt) => {
-                navigate(opt.value);
-                setQ("");
-              }}
-              placeholder={searchLoading ? "Loading teams…" : "Search teams across AFL, NFL, NBA, F1…"}
-              ariaLabel="Global team search"
-              disabled={searchLoading}
-            />
-          </div>
-        </div>
+        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>   
 
         {/* Favourite Team Info */}
         <p className="flex items-center gap-3 justify-center mb-4">
