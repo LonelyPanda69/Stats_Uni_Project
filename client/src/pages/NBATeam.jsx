@@ -1,5 +1,6 @@
-import { useEffect, useState, useMemo } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
+import SegmentedToggle from "../components/SegmentedToggle.jsx";
 
 function Stat({ label, value }) {
   return (
@@ -10,13 +11,30 @@ function Stat({ label, value }) {
   );
 }
 
+function useQuery() {
+  const { search } = useLocation();
+  return new URLSearchParams(search);
+}
+
 export default function NBATeam() {
   const { id } = useParams();
+  const navigate = useNavigate();
+  const query = useQuery();
+
   const [data, setData] = useState(null);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const season = new URLSearchParams(location.search).get("season") || new Date().getFullYear();
+  const season = query.get("season") || new Date().getFullYear();
+  const tabQuery = (query.get("tab") || "home").toLowerCase();
+  const [tab, setTab] = useState(tabQuery === "stats" ? "stats" : "home");
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    params.set("tab", tab);
+    params.set("season", season);
+    navigate({ search: params.toString() }, { replace: true });
+  }, [tab]); 
 
   useEffect(() => {
     let alive = true;
@@ -42,9 +60,9 @@ export default function NBATeam() {
   const recent = data?.recentGames || [];
 
   const record = useMemo(() => {
-    if (!s?.wins && !s?.losses) return "—";
+    if (s?.wins == null || s?.losses == null) return "—";
     const pct = s?.winPct != null ? (Number(s.winPct) * 100).toFixed(1) + "%" : "—";
-    return `${s?.wins ?? 0}-${s?.losses ?? 0} (${pct})`;
+    return `${s.wins}-${s.losses} (${pct})`;
   }, [s]);
 
   if (loading) return <div style={{ padding: 24 }}>Loading team…</div>;
@@ -53,9 +71,22 @@ export default function NBATeam() {
 
   return (
     <div style={{ padding: 24 }}>
-      <Link to="/nba" style={{ color: "#8ab4f8" }}>← Back to NBA</Link>
+      <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
+        <Link to="/nba" style={{ color: "#8ab4f8" }}>← Back to NBA</Link>
+        <div style={{ marginLeft: "auto" }}>
+          <SegmentedToggle
+            value={tab}
+            onChange={setTab}
+            options={[
+              { label: "Home", value: "home" },
+              { label: "Stats", value: "stats" },
+            ]}
+          />
+        </div>
+      </div>
 
-      <header style={{ display: "flex", gap: 16, alignItems: "center", marginTop: 12, marginBottom: 16 }}>
+      {/* Header */}
+      <header style={{ display: "flex", gap: 16, alignItems: "center", marginBottom: 16 }}>
         {team.logo ? (
           <img src={team.logo} alt={`${team.name} logo`} style={{ width: 96, height: 96, objectFit: "contain" }} />
         ) : (
@@ -65,62 +96,73 @@ export default function NBATeam() {
         )}
         <div>
           <h1 style={{ margin: 0 }}>{team.name}</h1>
-          <div style={{ opacity: 0.8 }}>{team.city}</div>
+          <div style={{ opacity: 0.85 }}>{team.city || "—"}</div>
           <div style={{ opacity: 0.7, fontSize: 14 }}>
-            {team.conference} {team.division ? `· ${team.division}` : ""}
+            {team.conference || "—"} {team.division ? `· ${team.division}` : ""}
           </div>
         </div>
         <div style={{ marginLeft: "auto", opacity: 0.7 }}>Season {data?.season}</div>
       </header>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
-        {/* Season Snapshot */}
-        <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
-          <h3 style={{ marginTop: 0 }}>Season Snapshot</h3>
-          <Stat label="Record" value={record} />
-          <Stat label="Conference Rank" value={s?.conferenceRank ?? "—"} />
-          <Stat label="Division Rank" value={s?.divisionRank ?? "—"} />
-          <Stat label="Games Played" value={s?.gamesPlayed ?? "—"} />
-          {s?.home && <Stat label="Home" value={`${s.home.w}-${s.home.l}`} />}
-          {s?.away && <Stat label="Away" value={`${s.away.w}-${s.away.l}`} />}
-          {typeof s?.streak === "number" && <Stat label="Streak" value={(s.streak >= 0 ? "W" : "L") + Math.abs(s.streak)} />}
-        </section>
+      {/* Panels */}
+      {tab === "home" ? <HomePanel s={s} record={record} recent={recent} /> : <StatsPanel stats={stats} />}
+    </div>
+  );
+}
 
-        {/* Team Averages */}
-        <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
-          <h3 style={{ marginTop: 0 }}>Team Averages</h3>
-          <Stat label="Points (PPG)" value={stats?.points} />
-          <Stat label="Rebounds (RPG)" value={stats?.rebounds} />
-          <Stat label="Assists (APG)" value={stats?.assists} />
-          <Stat label="FG%" value={stats?.fgp != null ? `${stats.fgp}%` : "—"} />
-          <Stat label="3P%" value={stats?.tpp != null ? `${stats.tpp}%` : "—"} />
-          <Stat label="FT%" value={stats?.ftp != null ? `${stats.ftp}%` : "—"} />
-          {stats?.steals != null && <Stat label="Steals" value={stats.steals} />}
-          {stats?.blocks != null && <Stat label="Blocks" value={stats.blocks} />}
-          {stats?.turnovers != null && <Stat label="Turnovers" value={stats.turnovers} />}
-        </section>
+function HomePanel({ s, record, recent }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+      <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
+        <h3 style={{ marginTop: 0 }}>Season Snapshot</h3>
+        <Stat label="Record" value={record} />
+        <Stat label="Conference Rank" value={s?.conferenceRank ?? "—"} />
+        <Stat label="Division Rank" value={s?.divisionRank ?? "—"} />
+        <Stat label="Games Played" value={s?.gamesPlayed ?? "—"} />
+        {s?.home && <Stat label="Home" value={`${s.home.w}-${s.home.l}`} />}
+        {s?.away && <Stat label="Away" value={`${s.away.w}-${s.away.l}`} />}
+        {typeof s?.streak === "number" && <Stat label="Streak" value={(s.streak >= 0 ? "W" : "L") + Math.abs(s.streak)} />}
+      </section>
 
-        {/* Recent Games */}
-        <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
-          <h3 style={{ marginTop: 0 }}>Recent Games</h3>
-          {recent.length === 0 && <div style={{ opacity: 0.7 }}>No games found.</div>}
-          {recent.map(g => (
-            <div key={g.id} style={{ padding: "8px 0", borderBottom: "1px solid #222" }}>
-              <div style={{ fontSize: 12, opacity: 0.7 }}>{new Date(g.date).toLocaleDateString()}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <TeamSide side={g.away} />
-                <span style={{ opacity: 0.6 }}>@</span>
-                <TeamSide side={g.home} />
-                <div style={{ marginLeft: "auto" }}>
-                  {g.away.score != null && g.home.score != null
-                    ? <strong>{g.away.score}–{g.home.score}</strong>
-                    : <span style={{ opacity: 0.7 }}>{g.status}</span>}
-                </div>
+      <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
+        <h3 style={{ marginTop: 0 }}>Recent Games</h3>
+        {recent.length === 0 && <div style={{ opacity: 0.7 }}>No games found.</div>}
+        {recent.map(g => (
+          <div key={g.id} style={{ padding: "8px 0", borderBottom: "1px solid #222" }}>
+            <div style={{ fontSize: 12, opacity: 0.7 }}>{new Date(g.date).toLocaleDateString()}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <TeamSide side={g.away} />
+              <span style={{ opacity: 0.6 }}>@</span>
+              <TeamSide side={g.home} />
+              <div style={{ marginLeft: "auto" }}>
+                {g.away.score != null && g.home.score != null
+                  ? <strong>{g.away.score}–{g.home.score}</strong>
+                  : <span style={{ opacity: 0.7 }}>{g.status}</span>}
               </div>
             </div>
-          ))}
-        </section>
-      </div>
+          </div>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function StatsPanel({ stats }) {
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
+      <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
+        <h3 style={{ marginTop: 0 }}>Team Averages</h3>
+        <Stat label="Points (PPG)" value={stats?.points} />
+        <Stat label="Rebounds (RPG)" value={stats?.rebounds} />
+        <Stat label="Assists (APG)" value={stats?.assists} />
+        <Stat label="FG%" value={stats?.fgp != null ? `${stats.fgp}%` : "—"} />
+        <Stat label="3P%" value={stats?.tpp != null ? `${stats.tpp}%` : "—"} />
+        <Stat label="FT%" value={stats?.ftp != null ? `${stats.ftp}%` : "—"} />
+        {stats?.steals != null && <Stat label="Steals" value={stats.steals} />}
+        {stats?.blocks != null && <Stat label="Blocks" value={stats.blocks} />}
+        {stats?.turnovers != null && <Stat label="Turnovers" value={stats.turnovers} />}
+      </section>
+
     </div>
   );
 }
