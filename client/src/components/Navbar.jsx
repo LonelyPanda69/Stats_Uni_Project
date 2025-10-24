@@ -1,10 +1,16 @@
 import { useEffect, useState } from "react";
 import { auth } from "../lib/firebase.js";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import Autocomplete from "./Autocomplete.jsx";
+import useGlobalSearchOptions from "../hooks/useGlobalSearchOptions.js";
 
 export default function Navbar() {
   const [user, setUser] = useState(null);
+  const [openSearch, setOpenSearch] = useState(false);
+  const [q, setQ] = useState("");
+  const { options, loading } = useGlobalSearchOptions();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -42,7 +48,36 @@ export default function Navbar() {
         </Link>
       </div>
 
-      <div className="links">
+      <div className="links" style={{ gap: 8, flexWrap: "nowrap" }}>
+        {/* Searchbar */}
+        <div className={`nav-search ${openSearch ? "open" : ""}`} style={{ display: "flex", alignItems: "center", gap: 8, transition: "width 500ms ease" }}> 
+          {/* need to fix animation */}
+          <button
+            aria-label="Toggle search"
+            className="nav-search-btn"
+            onClick={() => setOpenSearch(s => !s)}
+          >
+            Search
+          </button>
+          {openSearch && (
+            <div style={{ width: 300, maxWidth: "40vw" }}>
+              <Autocomplete
+                value={q}
+                onChange={setQ}
+                options={options}
+                onSelect={(opt) => {
+                  navigate(opt.value);
+                  setQ("");
+                  setOpenSearch(false);
+                }}
+                placeholder={loading ? "Loading teams…" : "Search teams…"}
+                ariaLabel="Global team search"
+                disabled={loading}
+              />
+            </div>
+          )}
+        </div>
+
         {user ? (
           <>
             <span className="who">{user.email}</span>
@@ -54,7 +89,6 @@ export default function Navbar() {
             <Link to="/signup">Sign up</Link>
           </>
         )}
-        <p>Search</p>
       </div>
     </nav>
   );
