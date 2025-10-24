@@ -7,6 +7,9 @@ import squiggleRoute from "./routes/squiggle.js"; // existing route
 import nflRoute from "./routes/rapidnfl.js";
 import nbaRouter from "./routes/nba.js";
 import f1Router from "./routes/f1.js";
+import newsRouter from "./routes/news.js";
+import dotenv from "dotenv";
+dotenv.config();
 
 const app = express();
 app.use(cors());
@@ -24,6 +27,9 @@ app.use("/api/nba", nbaRouter);
 
 // f1 route
 app.use("/api/f1", f1Router);
+
+// news route
+app.use("/api/news", newsRouter);
 
 // New route to fetch & store AFL data in Firestore
 app.get("/api/update/afl", async (req, res) => {
