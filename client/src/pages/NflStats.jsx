@@ -220,6 +220,83 @@ function normaliseGames(raw) {
   });
 }
 
+// ---- rate limit helpers ----
+const S_CACHE_KEY = "nfl:leaders:v1"; // bump version when you change shape
+const S_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchWithRetry(
+  url,
+  options = {},
+  { retries = 3, baseDelay = 600 } = {}
+) {
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, options);
+    if (res.ok) return res;
+    const status = res.status;
+
+    // Backoff on 429/5xx
+    if (
+      (status === 429 || (status >= 500 && status < 600)) &&
+      attempt < retries
+    ) {
+      // server may return a Retry-After header (seconds)
+      const ra = res.headers.get("Retry-After");
+      const serverDelay = ra ? Number(ra) * 1000 : 0;
+      const jitter = Math.floor(Math.random() * 300);
+      const backoff = serverDelay || baseDelay * Math.pow(2, attempt) + jitter;
+      await sleep(backoff);
+      continue;
+    }
+
+    // Other statuses: throw
+    const text = await res.text().catch(() => "");
+    const err = new Error(`HTTP ${status} for ${url} ${text?.slice(0, 120)}`);
+    err.status = status;
+    throw err;
+  }
+}
+
+// Simple concurrency pool
+async function runWithPool(items, limit, worker) {
+  const results = new Array(items.length);
+  let i = 0;
+  const workers = new Array(Math.min(limit, items.length))
+    .fill(0)
+    .map(async () => {
+      while (i < items.length) {
+        const cur = i++;
+        results[cur] = await worker(items[cur], cur).catch(() => ({}));
+        // tiny gap to be extra polite
+        await sleep(150);
+      }
+    });
+  await Promise.all(workers);
+  return results;
+}
+
+// Session cache helpers
+function readSessionCache() {
+  try {
+    const raw = sessionStorage.getItem(S_CACHE_KEY);
+    if (!raw) return null;
+    const { at, data } = JSON.parse(raw);
+    if (!at || Date.now() - at > S_CACHE_TTL_MS) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+function writeSessionCache(data) {
+  try {
+    sessionStorage.setItem(
+      S_CACHE_KEY,
+      JSON.stringify({ at: Date.now(), data })
+    );
+  } catch {}
+}
+
 async function fetchScoreboardWeek(year, type, week) {
   const res = await fetch(
     `${NFL_API}/nfl-scoreboard-week-type?year=${encodeURIComponent(
@@ -509,18 +586,20 @@ export default function NflStats() {
     let alive = true;
 
     async function fetchTeamLeaders(teamId) {
-      // Try primary endpoint
+      // Primary + fallback; adjust if your API needs &year=
       const tries = [
         `${NFL_API}/nfl-team-leaders?id=${encodeURIComponent(teamId)}`,
-        // fallback candidates if the API you have uses slightly different naming:
         `${NFL_API}/nfl-team-statistics?id=${encodeURIComponent(teamId)}`,
       ];
       for (const url of tries) {
-        const r = await fetch(url, { headers: RAPID_HEADERS });
+        const r = await fetchWithRetry(
+          url,
+          { headers: RAPID_HEADERS },
+          { retries: 3, baseDelay: 800 }
+        );
         if (r.ok) {
           const j = await r.json();
           const flat = flattenTeamLeaders(j);
-          // if we detected at least one category, accept this response
           if (Object.keys(flat).length) return flat;
         }
       }
@@ -532,10 +611,22 @@ export default function NflStats() {
         setLeadersLoading(true);
         setLeadersErr("");
 
-        // Need team ids first
-        const res = await fetch("/api/nfl/teams");
-        if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
-        const data = await res.json();
+        // Try cache first
+        const cached = readSessionCache();
+        if (cached && alive) {
+          setLeaders(cached);
+          setLeadersLoading(false);
+          return;
+        }
+
+        // Need team ids (filtered)
+        const teamsRes = await fetchWithRetry(
+          "/api/nfl/teams",
+          {},
+          { retries: 2, baseDelay: 500 }
+        );
+        if (!teamsRes.ok) throw new Error(`teams HTTP ${teamsRes.status}`);
+        const data = await teamsRes.json();
         const list = (Array.isArray(data) ? data : data?.teams || [])
           .filter((t) => !isConferenceEntry(t))
           .map((t, i) => ({
@@ -546,10 +637,13 @@ export default function NflStats() {
               String(t.slug || t.abbrev || t.name || `team-${i}`),
           }));
 
-        // Fetch each team leaders and merge
-        const perTeam = await Promise.all(
-          list.map((t) => fetchTeamLeaders(t.id).catch(() => ({})))
+        // Concurrency limit to avoid 429 (try 3–4)
+        const perTeam = await runWithPool(
+          list,
+          4,
+          async (t) => await fetchTeamLeaders(t.id)
         );
+
         const merged = mergeLeaderMaps(perTeam);
         const ranked = {};
         for (const cat of CATEGORIES) {
@@ -558,7 +652,9 @@ export default function NflStats() {
           ranked[cat.id] = arr.slice(0, 10);
         }
 
-        if (alive) setLeaders(ranked);
+        if (!alive) return;
+        setLeaders(ranked);
+        writeSessionCache(ranked); // cache for 10 minutes
       } catch (e) {
         if (alive) setLeadersErr(e.message || "Failed to load leaders");
       } finally {

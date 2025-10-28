@@ -8,6 +8,7 @@ import nflRoute from "./routes/rapidnfl.js";
 import nbaRouter from "./routes/nba.js";
 import f1Router from "./routes/f1.js";
 import newsRouter from "./routes/news.js";
+
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -22,7 +23,9 @@ app.use("/api/nfl", nflRoute);
 app.use("/api/squiggle", squiggleRoute);
 
 // nba route
-app.get("/api/nba-test", (_req, res) => res.json({ ok: true, from: "server.js" }));
+app.get("/api/nba-test", (_req, res) =>
+  res.json({ ok: true, from: "server.js" })
+);
 app.use("/api/nba", nbaRouter);
 
 // f1 route
@@ -31,6 +34,18 @@ app.use("/api/f1", f1Router);
 // news route
 app.use("/api/news", newsRouter);
 
+app.get("/api/fs-test", async (_req, res) => {
+  try {
+    await db
+      .collection("debug_test")
+      .doc("hello")
+      .set({ ok: true, at: Date.now() }, { merge: true });
+    res.json({ wrote: true });
+  } catch (e) {
+    console.error("fs-test error:", e);
+    res.status(500).json({ error: String(e.message || e) });
+  }
+});
 // New route to fetch & store AFL data in Firestore
 app.get("/api/update/afl", async (req, res) => {
   try {
