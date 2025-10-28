@@ -133,6 +133,124 @@ function RecentGameRow({ g }) {
   );
 }
 
+/* =======================
+   News / Highlights helpers (ESPN-shaped nfl-news)
+   ======================= */
+function parseNewsResponse(json) {
+  // Your curl shows: { header, link, language, rel, articles: [...] }
+  return Array.isArray(json?.articles) ? json.articles : [];
+}
+
+function pickEspnImage(it) {
+  const imgs = Array.isArray(it.images) ? it.images : [];
+  const header = imgs.find((im) => String(im?.type).toLowerCase() === "header");
+  return header?.url || imgs[0]?.url || "";
+}
+
+function isEspnHighlight(it) {
+  const t = String(it?.type || "").toLowerCase(); // "HeadlineNews", "Story", "Media"
+  const head = String(it?.headline || "").toLowerCase();
+  const desc = String(it?.description || "").toLowerCase();
+  return (
+    t === "media" || head.includes("highlight") || desc.includes("highlight")
+  );
+}
+
+function normaliseEspnItem(it, idx) {
+  const id = String(it?.id ?? `espn-${idx}`);
+  const title = it?.headline || "Untitled";
+  const url = it?.links?.web?.href || it?.url || "https://www.espn.com/nfl/"; // safe fallback
+  const image = pickEspnImage(it);
+  const src = "ESPN";
+  const ts = it?.published || it?.lastModified || null;
+  const kind = isEspnHighlight(it) ? "highlight" : "news";
+  return { id, title, url, image, src, ts, kind };
+}
+
+function formatRelTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return d.toLocaleDateString();
+}
+
+function NewsCard({ item }) {
+  return (
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: "block",
+        padding: 12,
+        border: "1px solid #222",
+        borderRadius: 10,
+        background: "#111",
+        textDecoration: "none",
+        color: "inherit",
+      }}
+    >
+      {item.image && (
+        <img
+          src={item.image}
+          alt=""
+          style={{
+            width: "100%",
+            height: "auto",
+            display: "block",
+            borderRadius: 8,
+            marginBottom: 8,
+          }}
+        />
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          marginBottom: 6,
+        }}
+      >
+        {item.kind === "highlight" && (
+          <span
+            style={{
+              fontSize: 11,
+              padding: "2px 6px",
+              borderRadius: 6,
+              background: "#1f2937",
+              border: "1px solid #334155",
+              opacity: 0.9,
+            }}
+          >
+            Highlights
+          </span>
+        )}
+        <span style={{ fontSize: 11, opacity: 0.7 }}>{item.src}</span>
+        {item.ts && (
+          <span style={{ fontSize: 11, opacity: 0.6, marginLeft: "auto" }}>
+            {formatRelTime(item.ts)}
+          </span>
+        )}
+      </div>
+
+      <strong
+        style={{
+          display: "block",
+          fontSize: 15,
+          lineHeight: 1.35,
+        }}
+        title={item.title}
+      >
+        {item.title}
+      </strong>
+    </a>
+  );
+}
+
 export default function NFLTeams() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
@@ -143,6 +261,11 @@ export default function NFLTeams() {
   const [recentGames, setRecentGames] = useState([]);
   const [recentErr, setRecentErr] = useState("");
   const [recentMeta, setRecentMeta] = useState(null); // {year, type, week}
+
+  // News / Highlights state
+  const [newsItems, setNewsItems] = useState([]);
+  const [newsErr, setNewsErr] = useState("");
+  const [newsLoading, setNewsLoading] = useState(true);
 
   // RapidAPI
   const NFL_API = "https://nfl-api-data.p.rapidapi.com";
@@ -253,20 +376,17 @@ export default function NFLTeams() {
       const hasFinal = raw.some(isFinal);
       if (hasFinal && !bestWithFinal) {
         bestWithFinal = { games: normaliseGames(raw), meta };
-        // keep looking in case there is a *later* week with finals; since combos
-        // are in descending week order already, the first match is the latest.
-        return bestWithFinal;
+        return bestWithFinal; // first match is the latest due to descending loops
       }
 
-      // otherwise: week has started (≤ now) but no finals — keep the first such week
       if (!bestStarted) {
         bestStarted = { games: normaliseGames(raw), meta };
-        // don't return yet; keep looping to see if a later week has finals
       }
     }
 
     return bestWithFinal || bestStarted || { games: [], meta: null };
   }
+
   // --- Load teams for the right-hand Leaderboard (filtering out conferences)
   useEffect(() => {
     let alive = true;
@@ -304,14 +424,12 @@ export default function NFLTeams() {
     };
   }, []);
 
-  // --- Load "Recent" week’s games using /nfl-whitelist + /nfl-scoreboard-week-type
+  // --- Load "Recent" week’s games
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setRecentErr("");
-
-        // Try whitelist for a good year; fall back to current year
         let yearGuess = new Date().getFullYear();
         try {
           const wlRes = await fetch(`${NFL_API}/nfl-whitelist`, {
@@ -325,9 +443,7 @@ export default function NFLTeams() {
               Number(wl?.seasonYear) ||
               yearGuess;
           }
-        } catch {
-          /* ignore — we’ll use the fallback year Guess */
-        }
+        } catch {}
 
         const found = await findLatestWeekWithGames(yearGuess);
         if (!alive) return;
@@ -342,6 +458,55 @@ export default function NFLTeams() {
         }
       } catch (e) {
         if (alive) setRecentErr(e.message || "Failed to load recent games");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // --- Load NFL news/highlights (ESPN feed via /nfl-news)
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setNewsLoading(true);
+        setNewsErr("");
+
+        const res = await fetch(`${NFL_API}/nfl-news`, {
+          headers: RAPID_HEADERS,
+        });
+        if (!res.ok) throw new Error(`news HTTP ${res.status}`);
+        const json = await res.json();
+
+        const raw = parseNewsResponse(json);
+        const norm = raw.map(normaliseEspnItem);
+
+        // newest first
+        const byTime = (a, b) => {
+          const ta = a.ts ? new Date(a.ts).getTime() : 0;
+          const tb = b.ts ? new Date(b.ts).getTime() : 0;
+          return tb - ta;
+        };
+        const highlights = norm
+          .filter((n) => n.kind === "highlight")
+          .sort(byTime);
+        const news = norm.filter((n) => n.kind !== "highlight").sort(byTime);
+
+        // alternate where possible; cap at 8
+        const mixed = [];
+        let i = 0,
+          j = 0;
+        while (mixed.length < 8 && (i < highlights.length || j < news.length)) {
+          if (i < highlights.length) mixed.push(highlights[i++]);
+          if (mixed.length < 8 && j < news.length) mixed.push(news[j++]);
+        }
+
+        if (alive) setNewsItems(mixed);
+      } catch (e) {
+        if (alive) setNewsErr(e.message || "Failed to load NFL news");
+      } finally {
+        if (alive) setNewsLoading(false);
       }
     })();
     return () => {
@@ -430,18 +595,48 @@ export default function NFLTeams() {
         <div>
           {tab === "home" ? (
             <Panel title="Advertisement Feed">
-              <div
-                style={{
-                  height: 220,
-                  display: "grid",
-                  placeItems: "center",
-                  border: "1px dashed #333",
-                  borderRadius: 10,
-                  color: "#999",
-                }}
-              >
-                Our advertisements will go here
-              </div>
+              {newsErr && <div style={{ color: "tomato" }}>{newsErr}</div>}
+              {!newsErr && newsLoading && (
+                <div
+                  style={{
+                    height: 220,
+                    display: "grid",
+                    placeItems: "center",
+                    border: "1px dashed #333",
+                    borderRadius: 10,
+                    color: "#999",
+                  }}
+                >
+                  Loading latest NFL clips & news…
+                </div>
+              )}
+              {!newsErr && !newsLoading && newsItems.length === 0 && (
+                <div
+                  style={{
+                    height: 220,
+                    display: "grid",
+                    placeItems: "center",
+                    border: "1px dashed #333",
+                    borderRadius: 10,
+                    color: "#999",
+                  }}
+                >
+                  No content found. Try again later.
+                </div>
+              )}
+              {!newsErr && !newsLoading && newsItems.length > 0 && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr",
+                    gap: 12,
+                  }}
+                >
+                  {newsItems.map((n) => (
+                    <NewsCard key={n.id} item={n} />
+                  ))}
+                </div>
+              )}
             </Panel>
           ) : (
             <Panel title="Today's Summary Stats">
@@ -458,7 +653,7 @@ export default function NFLTeams() {
           )}
         </div>
 
-        {/* Right: Ladder with clickable teams */}
+        {/* Right: Leaderboard */}
         <div>
           <Panel title="Leaderboard">
             <div>
