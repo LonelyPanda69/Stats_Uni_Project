@@ -105,12 +105,169 @@ function LadderRow({ idx, team }) {
   );
 }
 
+// Small row for Recent games
+function RecentGameRow({ g }) {
+  const when =
+    g.status === "scheduled"
+      ? new Date(g.start).toLocaleString()
+      : (g.status || "").toUpperCase();
+
+  return (
+    <div
+      key={g.id}
+      style={{ padding: "8px 0", borderBottom: "1px solid #222" }}
+    >
+      <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 4 }}>{when}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ flex: 1, textAlign: "right" }}>
+          <strong>{g.awayName}</strong>{" "}
+          {g.awayScore !== "" && <span>({g.awayScore})</span>}
+        </div>
+        <div style={{ width: 18, textAlign: "center" }}>@</div>
+        <div style={{ flex: 1 }}>
+          <strong>{g.homeName}</strong>{" "}
+          {g.homeScore !== "" && <span>({g.homeScore})</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function NFLTeams() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
+  // Recent games state
+  const [recentGames, setRecentGames] = useState([]);
+  const [recentErr, setRecentErr] = useState("");
+  const [recentMeta, setRecentMeta] = useState(null); // {year, type, week}
+
+  // RapidAPI
+  const NFL_API = "https://nfl-api-data.p.rapidapi.com";
+  const RAPID_HEADERS = {
+    "x-rapidapi-host": "nfl-api-data.p.rapidapi.com",
+    "x-rapidapi-key": "dcaf562b23msha2bcc8c31a69e2fp1e57d2jsn984f09ffea81",
+  };
+
+  async function fetchScoreboardWeek(year, type, week) {
+    const res = await fetch(
+      `${NFL_API}/nfl-scoreboard-week-type?year=${encodeURIComponent(
+        year
+      )}&type=${encodeURIComponent(type)}&week=${encodeURIComponent(week)}`,
+      { headers: RAPID_HEADERS }
+    );
+    if (!res.ok) return { raw: [], meta: { year, type, week } };
+    const j = await res.json();
+    const events = j?.events || j?.items || j?.games || [];
+    return { raw: events, meta: { year, type, week } };
+  }
+
+  function getEventStart(ev) {
+    const comp = ev?.competitions?.[0] || {};
+    const iso =
+      ev?.date || comp?.date || ev?.startDate || ev?.startTime || null;
+    return iso ? new Date(iso) : null;
+  }
+
+  function isFinal(ev) {
+    const comp = ev?.competitions?.[0] || {};
+    const stName = ev?.status?.type?.name || comp?.status?.type?.name || "";
+    const stState = ev?.status?.type?.state || comp?.status?.type?.state || "";
+    return (
+      String(stState).toLowerCase() === "post" ||
+      String(stName).toLowerCase().includes("final")
+    );
+  }
+
+  function normaliseGames(raw) {
+    return raw.map((g) => {
+      const comp = g?.competitions?.[0] || {};
+      const competitors = comp?.competitors || [];
+      const home =
+        competitors.find((c) => c.homeAway === "home") || g?.homeTeam || {};
+      const away =
+        competitors.find((c) => c.homeAway === "away") || g?.awayTeam || {};
+
+      const homeName =
+        home?.team?.displayName || home?.displayName || home?.name || "Home";
+      const awayName =
+        away?.team?.displayName || away?.displayName || away?.name || "Away";
+      const homeScore = home?.score ?? home?.team?.score ?? "";
+      const awayScore = away?.score ?? away?.team?.score ?? "";
+      const status =
+        g?.status?.type?.name ||
+        comp?.status?.type?.name ||
+        g?.status ||
+        (comp?.status?.type?.state === "in" ? "inprogress" : "scheduled");
+      const start =
+        g?.date || comp?.date || g?.startDate || g?.startTime || null;
+
+      return {
+        id:
+          g?.id ||
+          g?.uid ||
+          `${homeName}-${awayName}-${start || Math.random()}`,
+        homeName,
+        homeScore: homeScore === undefined ? "" : String(homeScore),
+        awayName,
+        awayScore: awayScore === undefined ? "" : String(awayScore),
+        status: String(status || "").toLowerCase(),
+        start,
+      };
+    });
+  }
+
+  async function findLatestWeekWithGames(preferredYear) {
+    const now = new Date();
+    const combos = [];
+
+    // current year regular (type=2) then postseason (type=3)
+    for (let w = 22; w >= 1; w--)
+      combos.push({ year: preferredYear, type: 2, week: w });
+    for (let w = 5; w >= 1; w--)
+      combos.push({ year: preferredYear, type: 3, week: w });
+
+    // previous year regular
+    for (let w = 22; w >= 1; w--)
+      combos.push({ year: preferredYear - 1, type: 2, week: w });
+
+    let bestWithFinal = null;
+    let bestStarted = null;
+
+    for (const c of combos) {
+      const { raw, meta } = await fetchScoreboardWeek(c.year, c.type, c.week);
+      if (!Array.isArray(raw) || raw.length === 0) continue;
+
+      const starts = raw
+        .map(getEventStart)
+        .filter(Boolean)
+        .sort((a, b) => a - b);
+
+      if (starts.length === 0) continue;
+
+      const allFuture = starts[0] > now; // earliest start is still in the future
+      if (allFuture) continue; // skip future-only weeks
+
+      const hasFinal = raw.some(isFinal);
+      if (hasFinal && !bestWithFinal) {
+        bestWithFinal = { games: normaliseGames(raw), meta };
+        // keep looking in case there is a *later* week with finals; since combos
+        // are in descending week order already, the first match is the latest.
+        return bestWithFinal;
+      }
+
+      // otherwise: week has started (≤ now) but no finals — keep the first such week
+      if (!bestStarted) {
+        bestStarted = { games: normaliseGames(raw), meta };
+        // don't return yet; keep looping to see if a later week has finals
+      }
+    }
+
+    return bestWithFinal || bestStarted || { games: [], meta: null };
+  }
+  // --- Load teams for the right-hand Leaderboard (filtering out conferences)
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -120,11 +277,9 @@ export default function NFLTeams() {
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 
-        // Filter out conference rows (AFC/NFC) before normalising
         const list = Array.isArray(data) ? data : data?.teams || [];
         const filtered = list.filter((t) => !isConferenceEntry(t));
 
-        // Normalize shape used by the ladder
         const normalized = filtered.map((t, i) => ({
           id:
             t.id ??
@@ -136,14 +291,57 @@ export default function NFLTeams() {
           logo: t.logo || t.logos?.[0]?.href || t.logos?.[0]?.url || "",
         }));
 
-        // Alphabetical for now
         const sorted = normalized.sort((a, b) => a.name.localeCompare(b.name));
-
         if (alive) setTeams(sorted);
       } catch (e) {
         if (alive) setErr(e.message || "Failed to load NFL teams");
       } finally {
         if (alive) setLoading(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // --- Load "Recent" week’s games using /nfl-whitelist + /nfl-scoreboard-week-type
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setRecentErr("");
+
+        // Try whitelist for a good year; fall back to current year
+        let yearGuess = new Date().getFullYear();
+        try {
+          const wlRes = await fetch(`${NFL_API}/nfl-whitelist`, {
+            headers: RAPID_HEADERS,
+          });
+          if (wlRes.ok) {
+            const wl = await wlRes.json();
+            yearGuess =
+              Number(wl?.current?.year) ||
+              Number(wl?.year) ||
+              Number(wl?.seasonYear) ||
+              yearGuess;
+          }
+        } catch {
+          /* ignore — we’ll use the fallback year Guess */
+        }
+
+        const found = await findLatestWeekWithGames(yearGuess);
+        if (!alive) return;
+
+        if (found.games.length === 0) {
+          setRecentErr("No recent games found.");
+          setRecentGames([]);
+          setRecentMeta(null);
+        } else {
+          setRecentGames(found.games);
+          setRecentMeta(found.meta); // {year, type, week}
+        }
+      } catch (e) {
+        if (alive) setRecentErr(e.message || "Failed to load recent games");
       }
     })();
     return () => {
@@ -203,10 +401,28 @@ export default function NFLTeams() {
           gap: 16,
         }}
       >
-        {/* Left: Recent (placeholder for now) */}
+        {/* Left: Recent (now wired) */}
         <div>
           <Panel title="Recent">
-            <div style={{ opacity: 0.7 }}>Game feed coming soon for NFL.</div>
+            {recentErr && <div style={{ color: "tomato" }}>{recentErr}</div>}
+            {!recentErr && recentGames.length === 0 && (
+              <div style={{ opacity: 0.7 }}>
+                No games found for the latest week.
+              </div>
+            )}
+            {!recentErr && recentGames.length > 0 && (
+              <>
+                {recentMeta && (
+                  <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>
+                    Week {recentMeta.week} • Type {recentMeta.type} •{" "}
+                    {recentMeta.year}
+                  </div>
+                )}
+                {recentGames.map((g) => (
+                  <RecentGameRow key={g.id} g={g} />
+                ))}
+              </>
+            )}
           </Panel>
         </div>
 
