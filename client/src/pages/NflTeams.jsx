@@ -2,6 +2,30 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 
+// --- helper: treat AFC/NFC (and similar) as conferences, not teams
+function isConferenceEntry(t) {
+  const name = String(t.displayName || t.name || t.nickname || "")
+    .trim()
+    .toUpperCase();
+  const abbr = String(t.abbrev || t.abbreviation || "")
+    .trim()
+    .toUpperCase();
+  const type = String(t.type || t.groupType || t.category || "").toLowerCase();
+
+  const looksLikeConferenceName =
+    name === "AFC" || name === "NFC" || name.endsWith(" CONFERENCE");
+
+  const looksLikeConferenceAbbr = abbr === "AFC" || abbr === "NFC";
+  const looksLikeConferenceType =
+    type === "conference" || type === "group" || type === "league";
+
+  return (
+    looksLikeConferenceName ||
+    looksLikeConferenceAbbr ||
+    looksLikeConferenceType
+  );
+}
+
 // ——— Reusable bits to match NBA look ———
 function Panel({ title, children }) {
   return (
@@ -71,7 +95,7 @@ function LadderRow({ idx, team }) {
         )}
 
         <div style={{ overflow: "hidden" }}>
-          <strong style={{ fontSize: 14 }}>{team.name}</strong>
+          <strong style={{ fontSize: 14 }}>{team.name || "Unknown"}</strong>
           {team.city && (
             <div style={{ fontSize: 12, opacity: 0.7 }}>{team.city}</div>
           )}
@@ -96,20 +120,26 @@ export default function NFLTeams() {
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 
+        // Filter out conference rows (AFC/NFC) before normalising
+        const list = Array.isArray(data) ? data : data?.teams || [];
+        const filtered = list.filter((t) => !isConferenceEntry(t));
+
         // Normalize shape used by the ladder
-        const normalized = (data || []).map((t) => ({
-          id: t.id ?? t.teamId ?? t.uid ?? String(t.slug || t.abbrev || t.name),
+        const normalized = filtered.map((t, i) => ({
+          id:
+            t.id ??
+            t.teamId ??
+            t.uid ??
+            String(t.slug || t.abbrev || t.name || `team-${i}`),
           name: t.displayName || t.name || t.nickname || t.abbrev || "Unknown",
           city: t.location || t.city || "",
-          logo: t.logo || t.logos?.[0]?.href || "",
+          logo: t.logo || t.logos?.[0]?.href || t.logos?.[0]?.url || "",
         }));
 
-        // You can swap this for “real standings order” later
-        const shuffled = normalized.sort((a, b) =>
-          a.name.localeCompare(b.name)
-        );
+        // Alphabetical for now
+        const sorted = normalized.sort((a, b) => a.name.localeCompare(b.name));
 
-        if (alive) setTeams(shuffled);
+        if (alive) setTeams(sorted);
       } catch (e) {
         if (alive) setErr(e.message || "Failed to load NFL teams");
       } finally {
@@ -215,15 +245,13 @@ export default function NFLTeams() {
         {/* Right: Ladder with clickable teams */}
         <div>
           <Panel title="Leaderboard">
-            <div
-              style={{
-                maxHeight: "calc(100vh - 160px)",
-                overflowY: "auto",
-                paddingRight: 4,
-              }}
-            >
+            <div>
               {teams.map((t, i) => (
-                <LadderRow key={t.id} idx={i + 1} team={t} />
+                <LadderRow
+                  key={t.id || `${t.name}-${i}`}
+                  idx={i + 1}
+                  team={t}
+                />
               ))}
             </div>
           </Panel>
