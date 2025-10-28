@@ -136,6 +136,41 @@ function RecentGameRow({ g }) {
 /* =======================
    News / Highlights helpers (ESPN-shaped nfl-news)
    ======================= */
+
+function buildEspnUrl(raw) {
+  // 1) Prefer explicit links from the feed
+  const direct =
+    raw?.links?.web?.href ||
+    raw?.links?.self?.href ||
+    raw?.web?.href ||
+    raw?.href ||
+    raw?.url;
+  if (direct) return direct;
+
+  // 2) Derive from ESPN numeric id when possible
+  const idFromNowId =
+    typeof raw?.nowId === "string" ? raw.nowId.split("-").pop() : null;
+  const idStr = String(raw?.id ?? idFromNowId ?? "").trim();
+  const isNumeric = /^\d+$/.test(idStr);
+
+  const t = String(raw?.type || "").toLowerCase();
+  if (isNumeric) {
+    // ESPN article
+    if (t === "story" || t === "headlinenews" || t === "article") {
+      return `https://www.espn.com/nfl/story/_/id/${idStr}`;
+    }
+    // ESPN video/highlight
+    if (t === "media" || t === "video" || t.includes("highlight")) {
+      return `https://www.espn.com/video/clip?id=${idStr}`;
+    }
+    // generic article fallback
+    return `https://www.espn.com/nfl/story/_/id/${idStr}`;
+  }
+
+  // 3) Last resort fallback
+  return "https://www.espn.com/nfl/";
+}
+
 function parseNewsResponse(json) {
   // Your curl shows: { header, link, language, rel, articles: [...] }
   return Array.isArray(json?.articles) ? json.articles : [];
@@ -156,14 +191,30 @@ function isEspnHighlight(it) {
   );
 }
 
-function normaliseEspnItem(it, idx) {
-  const id = String(it?.id ?? `espn-${idx}`);
-  const title = it?.headline || "Untitled";
-  const url = it?.links?.web?.href || it?.url || "https://www.espn.com/nfl/"; // safe fallback
-  const image = pickEspnImage(it);
+function normaliseEspnItem(raw, idx) {
+  const id = String(raw?.id ?? `espn-${idx}`);
+  const title = raw?.headline || raw?.title || "Untitled";
+  const url = buildEspnUrl(raw); // <- use the helper above
+
+  // pick header image if present
+  const imgs = Array.isArray(raw?.images) ? raw.images : [];
+  const header = imgs.find((im) => String(im?.type).toLowerCase() === "header");
+  const image = header?.url || imgs[0]?.url || "";
+
   const src = "ESPN";
-  const ts = it?.published || it?.lastModified || null;
-  const kind = isEspnHighlight(it) ? "highlight" : "news";
+  const ts = raw?.published || raw?.lastModified || null;
+
+  const t = String(raw?.type || "").toLowerCase();
+  const head = String(raw?.headline || "").toLowerCase();
+  const desc = String(raw?.description || "").toLowerCase();
+  const kind =
+    t === "media" ||
+    t === "video" ||
+    head.includes("highlight") ||
+    desc.includes("highlight")
+      ? "highlight"
+      : "news";
+
   return { id, title, url, image, src, ts, kind };
 }
 
