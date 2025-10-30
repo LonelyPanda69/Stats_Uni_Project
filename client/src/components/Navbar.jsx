@@ -7,7 +7,6 @@ import useGlobalSearchOptions from "../hooks/useGlobalSearchOptions.js";
 
 export default function Navbar() {
   const [user, setUser] = useState(null);
-  const [openSearch, setOpenSearch] = useState(false);
   const [q, setQ] = useState("");
   const { options, loading } = useGlobalSearchOptions();
   const navigate = useNavigate();
@@ -50,32 +49,20 @@ export default function Navbar() {
 
       <div className="links" style={{ gap: 8, flexWrap: "nowrap" }}>
         {/* Searchbar */}
-        <div className={`nav-search ${openSearch ? "open" : ""}`} style={{ display: "flex", alignItems: "center", gap: 8, transition: "width 500ms ease" }}> 
-          {/* need to fix animation */}
-          <button
-            aria-label="Toggle search"
-            className="nav-search-btn"
-            onClick={() => setOpenSearch(s => !s)}
-          >
-            Search
-          </button>
-          {openSearch && (
-            <div style={{ width: 300, maxWidth: "40vw" }}>
-              <Autocomplete
-                value={q}
-                onChange={setQ}
-                options={options}
-                onSelect={(opt) => {
-                  navigate(opt.value);
-                  setQ("");
-                  setOpenSearch(false);
-                }}
-                placeholder={loading ? "Loading teams…" : "Search teams…"}
-                ariaLabel="Global team search"
-                disabled={loading}
-              />
-            </div>
-          )}
+        <div className="nav-search" aria-label="Global search">
+          <div className="nav-search-field">
+            <Autocomplete
+              value={q}
+              onChange={setQ}
+              options={options}
+              onSelect={(opt) => {
+                navigate(opt.value);
+                setQ("");
+              }}
+              placeholder={loading ? "Loading..." : "Search..."}
+              disabled={loading}
+            />
+          </div>
         </div>
 
         {user ? (
