@@ -1,56 +1,148 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
-export default function AflTeams() {
+function Panel({ title, children }) {
+  return (
+    <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
+      {title ? <h3 style={{ marginTop: 0 }}>{title}</h3> : null}
+      {children}
+    </section>
+  );
+}
+
+function LadderRow({ idx, team }) {
+  // squiggle returns logo path without domain
+  const logoSrc = team.logo ? `https://squiggle.com.au${team.logo}` : null;
+  return (
+    <Link to={`/afl/team/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+      <div
+        style={{
+          display: "flex", alignItems: "center", gap: 10, padding: "8px 10px",
+          borderBottom: "1px solid #222", transition: "background 120ms ease"
+        }}
+        onMouseEnter={(e) => (e.currentTarget.style.background = "#1b1b1b")}
+        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+      >
+        <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
+                      display: "grid", placeItems: "center", fontSize: 12 }}>{idx}</div>
+        {logoSrc ? (
+          <img src={logoSrc} alt="" width={22} height={22} style={{ objectFit: "contain" }} />
+        ) : (
+          <div style={{ width: 22, height: 22, borderRadius: 4, background: "#222" }} />
+        )}
+        <div style={{ minWidth: 0 }}>
+          <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {team.name}
+          </strong>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export default function AFL() {
+  const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [err, setErr] = useState("");
 
   useEffect(() => {
-    // Fetch from backend
-    fetch("/api/afl/teams")
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch AFL teams");
-        return res.json();
-      })
-      .then((data) => {
-        setTeams(data);
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error("Error:", err);
-        setError(err.message);
-        setLoading(false);
-      });
+    let alive = true;
+    (async () => {
+      try {
+        setLoading(true);
+        const res = await fetch("/api/afl/teams");
+        if (!res.ok) throw new Error(`AFL teams HTTP ${res.status}`);
+        const data = await res.json(); 
+        if (!alive) return;
+
+        const shuffled = [...(Array.isArray(data) ? data : [])].sort(() => Math.random() - 0.5);
+        setTeams(shuffled);
+      } catch (e) {
+        if (alive) setErr(e.message || "Failed to load AFL teams");
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
   }, []);
 
-  if (loading) return <p>Loading AFL teams...</p>;
-  if (error) return <p style={{ color: "red" }}>{error}</p>;
+  // simple stats for the Stats tab
+  const totalTeams = teams.length;
+  const withLogo = useMemo(() => teams.filter(t => !!t.logo).length, [teams]);
+  const logoCoverage = totalTeams ? Math.round((withLogo / totalTeams) * 100) : 0;
+
+  if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
+  if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
 
   return (
-    <div className="p-4">
-      <h1 className="text-2xl font-bold mb-4">AFL Teams</h1>
-      <ul className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {teams.map((team) => (
-          <Link to={`/afl/team/${team.id}`}>
-            <li
-              key={team.id}
-              className="p-3 border rounded-lg shadow hover:shadow-lg transition"
-            >
+    <div style={{ padding: 24 }}>
+      {/* centered header*/}
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 24 }}>
+        <h1 style={{ margin: 0, fontSize: 36, letterSpacing: 1, textTransform: "uppercase" }}>AFL</h1>
+        <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
+          <button
+            onClick={() => setTab("home")}
+            style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #2a2a2a",
+                     background: tab === "home" ? "#2b5cff" : "transparent", color: "#fff" }}
+          >
+            Home
+          </button>
+          <button
+            onClick={() => setTab("stats")}
+            style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #2a2a2a",
+                     background: tab === "stats" ? "#2b5cff" : "transparent", color: "#fff" }}
+          >
+            Stats
+          </button>
+        </div>
+        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>
+          Season {new Date().getFullYear()}
+        </div>
+      </div>
 
-              <h2 className="font-semibold">{team.name}</h2>
-              {team.logo && (
-                <img
-                  src={`https://squiggle.com.au${team.logo}`}
-                  alt={team.name}
-                  className="w-16 h-16 object-contain mt-2"
-                />
-              )}
+      {/* same 3-col grid*/}
+      <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
+        {/* LEFT: Recent*/}
+        <Panel title="Recent">
+          <div style={{ opacity: 0.7 }}>No fixtures today.</div>
+        </Panel>
 
-            </li>
-          </Link>
-        ))}
-      </ul>
+        {/* CENTER*/}
+        {tab === "home" ? (
+          <Panel title="Advertisement Feed">
+            <div style={{
+              height: 220, display: "grid", placeItems: "center",
+              border: "1px dashed #333", borderRadius: 10, color: "#999"
+            }}>
+              🪧 Placeholder — upcoming API-based advertisements here
+            </div>
+          </Panel>
+        ) : (
+          <Panel title="Today's Summary Stats">
+            <div style={{ fontSize: 15, lineHeight: 1.8 }}>
+              <div>🏉 Total Teams: <strong>{totalTeams}</strong></div>
+              <div>🖼️ Teams with Logos: <strong>{withLogo}</strong> ({logoCoverage}%)</div>
+            </div>
+            {totalTeams === 0 && (
+              <div style={{ opacity: 0.6, marginTop: 12 }}>No teams available.</div>
+            )}
+          </Panel>
+        )}
+
+        {/* RIGHT: Leaderboard */}
+        <Panel title="Leaderboard">
+          <div style={{ maxHeight: "calc(100vh - 160px)", overflowY: "auto", paddingRight: 4 }}>
+            {teams.map((t, i) => (
+              <LadderRow
+                key={t.id}
+                idx={i + 1}
+                team={t}
+              />
+            ))}
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }
