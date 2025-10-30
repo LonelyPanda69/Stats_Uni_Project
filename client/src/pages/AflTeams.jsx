@@ -132,7 +132,7 @@ export default function AFL() {
 
         {/* RIGHT: Leaderboard */}
         <Panel title="Leaderboard">
-          <div style={{ maxHeight: "calc(100vh - 160px)", overflowY: "auto", paddingRight: 4 }}>
+          <div style={{ paddingRight: 4 }}>
             {teams.map((t, i) => (
               <LadderRow
                 key={t.id}
