@@ -281,11 +281,7 @@ useEffect(() => {
         <div>
           <Panel title="Leaderboard">
             <div
-              style={{
-                maxHeight: "calc(100vh - 160px)",
-                overflowY: "auto",
-                paddingRight: 4,
-              }}
+              style={{ paddingRight: 4 }}
             >
               {teams.map((t, i) => (
                 <LadderRow
