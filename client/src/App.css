@@ -65,3 +65,14 @@
   align-items: center;
   gap: 1rem;
 }
+
+.nav-search-field {
+  width: 10ch; /* when small */
+  max-width: 40vw;
+  transition: width 220ms ease;
+}
+
+.nav-search:hover .nav-search-field,
+.nav-search:focus-within .nav-search-field {
+  width: 30ch; /* expanded */
+}

@@ -3,7 +3,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
 import { getAflLastResult, getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
@@ -12,6 +12,7 @@ function HomePage() {
   const [team, setTeam] = useState(null)
   const [standings, setStandings] = useState([]);
   const [fixture, setFixture] = useState([]);
+  const navigate = useNavigate();
 
   //Used to update based on user.
   //Add if statements for each sport that will call to it's API
@@ -53,14 +54,16 @@ function HomePage() {
       });
   }, [prefTeamId]);
 
+
   if (!user) return <p>Please Log in for a personalised homepage.</p>;
   if (!profile) return <p>Loading your homepage...</p>;
 
   return (
     <div className="flex flex-col md:flex-row gap-6">
       <div className="flex-1">
-        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>
+        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>   
 
+        {/* Favourite Team Info */}
         <p className="flex items-center gap-3 justify-center mb-4">
           {team && team.logo && (
             <img

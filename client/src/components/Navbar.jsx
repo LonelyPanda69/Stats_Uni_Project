@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { auth } from "../lib/firebase.js";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import Autocomplete from "./Autocomplete.jsx";
+import useGlobalSearchOptions from "../hooks/useGlobalSearchOptions.js";
 
 export default function Navbar() {
   const [user, setUser] = useState(null);
+  const [q, setQ] = useState("");
+  const { options, loading } = useGlobalSearchOptions();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
@@ -42,7 +47,24 @@ export default function Navbar() {
         </Link>
       </div>
 
-      <div className="links">
+      <div className="links" style={{ gap: 8, flexWrap: "nowrap" }}>
+        {/* Searchbar */}
+        <div className="nav-search" aria-label="Global search">
+          <div className="nav-search-field">
+            <Autocomplete
+              value={q}
+              onChange={setQ}
+              options={options}
+              onSelect={(opt) => {
+                navigate(opt.value);
+                setQ("");
+              }}
+              placeholder={loading ? "Loading..." : "Search..."}
+              disabled={loading}
+            />
+          </div>
+        </div>
+
         {user ? (
           <>
             <span className="who">{user.email}</span>
@@ -54,7 +76,6 @@ export default function Navbar() {
             <Link to="/signup">Sign up</Link>
           </>
         )}
-        <p>Search</p>
       </div>
     </nav>
   );
