@@ -30,7 +30,16 @@ export default function Navbar() {
     <nav className="nav">
       <div className="nav-left">
         <Link to="/" className="brand">
-          StatNerds
+          <img
+            src="statnerdsnav.png"
+            alt="StatNerds"
+            style={{
+              height: 60,
+              width: "auto",
+              display: "block",
+              objectFit: "contain",
+            }}
+          />
         </Link>
         <Link to="/HomePage" className="brand">
           Home
