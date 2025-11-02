@@ -25,27 +25,37 @@ export default function NBATeam() {
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(true);
 
-  const season = query.get("season") || new Date().getFullYear();
+  // Use 2023 as default season 
+  const season = query.get("season") || 2023;
   const tabQuery = (query.get("tab") || "home").toLowerCase();
   const [tab, setTab] = useState(tabQuery === "stats" ? "stats" : "home");
 
+  // Added all dependencies to useEffect
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     params.set("tab", tab);
     params.set("season", season);
     navigate({ search: params.toString() }, { replace: true });
-  }, [tab]); 
+  }, [tab, season, navigate]);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setLoading(true);
+        console.log('Fetching team:', id, 'season:', season);
+        
         const r = await fetch(`/api/nba/teams/${id}/summary?season=${season}`);
+        console.log('Response status:', r.status);
+        
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        
         const json = await r.json();
+        console.log('Received data:', json);
+        
         if (alive) setData(json);
       } catch (e) {
+        console.error('Error loading team:', e);
         if (alive) setErr(e.message || "Failed to load team");
       } finally {
         if (alive) setLoading(false);
@@ -148,6 +158,21 @@ function HomePanel({ s, record, recent }) {
 }
 
 function StatsPanel({ stats }) {
+  // Better handling of missing stats
+  if (!stats || (stats.points === null && stats.rebounds === null && stats.assists === null)) {
+    return (
+      <div style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
+        <h3 style={{ marginTop: 0 }}>Team Averages</h3>
+        <div style={{ opacity: 0.7, padding: "20px 0" }}>
+          No statistics available for this season.
+          <div style={{ marginTop: 8, fontSize: 14 }}>
+            Try changing the season in the URL: ?season=2023
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 16 }}>
       <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
@@ -162,7 +187,6 @@ function StatsPanel({ stats }) {
         {stats?.blocks != null && <Stat label="Blocks" value={stats.blocks} />}
         {stats?.turnovers != null && <Stat label="Turnovers" value={stats.turnovers} />}
       </section>
-
     </div>
   );
 }

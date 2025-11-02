@@ -28,7 +28,7 @@ const cacheGetOrSet = async (key, fetcher) => {
 // Health
 router.get("/", (_req, res) => res.json({ ok: true, src: "API-NBA" }));
 
-//- TEAMS -
+//TEAMS 
 router.get("/teams", async (req, res) => {
   const includeIntl = String(req.query.includeIntl || "false").toLowerCase() === "true";
 
@@ -92,26 +92,35 @@ router.get("/teams/:id", async (req, res) => {
   }
 });
 
-// - GAMES -
+// GAMES 
 router.get("/games", async (req, res) => {
   const { season, date, team, live, h2h, league = "standard" } = req.query;
-  if (!season && !date && !team && !live && !h2h) {
-    return res.status(400).json({ error: "Provide at least one of: season, date, team, live, h2h" });
-  }
+  
+  // Games by date is valid
+
   const key = `nba_games_${league}_${season || "any"}_${date || "na"}_${team || "any"}_${live || "no"}_${h2h || "no"}`;
+  
   try {
+    console.log(`[NBA] Fetching games with params:`, { league, season, date, team, live, h2h });
+    
     const data = await cacheGetOrSet(key, async () => {
       const resp = await api.get("/games", { params: { league, season, date, team, live, h2h } });
+      console.log(`[NBA] Games API response status:`, resp.status);
+      console.log(`[NBA] Games found:`, resp.data?.response?.length || 0);
       return resp.data; 
     });
+    
     res.json(data);
   } catch (e) {
-    console.error("NBA /games error:", e?.response?.data || e.message);
-    res.status(500).json({ error: "Failed to fetch NBA games" });
+    console.error("NBA /games error:", e?.response?.status, e?.response?.data || e.message);
+    res.status(e.response?.status || 500).json({ 
+      error: "Failed to fetch NBA games",
+      details: e?.response?.data?.message || e.message 
+    });
   }
 });
 
-// - STANDINGS -
+// STANDINGS
 router.get("/standings", async (req, res) => {
   const { season, conference, division, league = "standard", team } = req.query;
   if (!season) return res.status(400).json({ error: "season (YYYY) is required" });
@@ -130,13 +139,14 @@ router.get("/standings", async (req, res) => {
   }
 });
 
-// Team Summary (info + standings + stats + recent games)
+// Team Summary 
 router.get("/teams/:id/summary", async (req, res) => {
   const { id } = req.params;
-  // default to the current NBA season
-  const season = req.query.season || new Date().getFullYear(); // e.g., 2025
+  const season = req.query.season || 2024;
 
   try {
+    console.log(`[NBA] Fetching summary for team ${id}, season ${season}`);
+    
     const data = await cacheGetOrSet(`nba_team_summary_${id}_${season}`, async () => {
       const [teamResp, standingsResp, statsResp, gamesResp] = await Promise.all([
         api.get("/teams", { params: { id, league: "standard" } }),
@@ -171,10 +181,10 @@ router.get("/teams/:id/summary", async (req, res) => {
           conferenceRank: standing?.conference?.rank ?? null,
           division: standing?.division?.name || null,
           divisionRank: standing?.division?.rank ?? null,
-          wins: standing?.wins?.total ?? null,
-          losses: standing?.losses?.total ?? null,
-          winPct: standing?.wins?.percentage ?? null, 
-          gamesPlayed: standing?.games?.played ?? null,
+          wins: standing?.win?.total ?? null,
+          losses: standing?.loss?.total ?? null,
+          winPct: standing?.win?.percentage ?? null, 
+          gamesPlayed: standing?.game?.played ?? null,
           streak: standing?.streak ?? null,
           home: standing?.win?.home != null && standing?.loss?.home != null
             ? { w: standing.win.home, l: standing.loss.home }
