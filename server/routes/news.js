@@ -97,8 +97,116 @@ async function fetchF1News() {
                 console.warn("[NEWS] F1 enrich failed:", e.message);
         }
 
-        cache.set(key, articles);
-        return articles;
+    cache.set(key, articles);
+    return articles;
+}
+// F1 news via Autosport RSS
+async function fetchAutosportRSS() {
+    const key = `f1rss:autosport`;
+    const cached = cache.get(key);
+    if (cached) return cached;
+
+    const url = "https://www.autosport.com/rss/f1/news/";
+    const res = await axios.get(url, {
+        headers: {
+            "User-Agent": "StatNerdsBot/1.0 (+https://github.com/MQCOMP3120-2025/group-project-statnerds)",
+            Accept: "application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.8",
+        },
+        timeout: 8000,
+        responseType: "text",
+        validateStatus: () => true,
+    });
+    if (res.status < 200 || res.status >= 300) {
+        throw new Error(`autosport rss HTTP ${res.status}`);
+    }
+
+    const xml = String(res.data || "");
+
+    // Basic RSS parsing (no external libs)
+    const items = xml.match(/<item[\s\S]*?<\/item>/gi) || [];
+
+    const pick = (block, patterns) => {
+        for (const p of patterns) {
+            const m = block.match(p);
+            if (m && m[1]) return m[1].trim();
+        }
+        return "";
+    };
+
+    const unescape = (s = "") =>
+        s
+          .replace(/&amp;/g, "&")
+          .replace(/&lt;/g, "<")
+          .replace(/&gt;/g, ">")
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'");
+
+    const stripTags = (s = "") => s.replace(/<[^>]+>/g, "").trim();
+
+    let articles = items.slice(0, 30).map((block) => {
+        const title = unescape(
+            pick(block, [
+                /<title><!\[CDATA\[([\s\S]*?)\]\]><\/title>/i,
+                /<title>([\s\S]*?)<\/title>/i,
+            ])
+        );
+        const link = unescape(
+            pick(block, [
+                /<link><!\[CDATA\[([\s\S]*?)\]\]><\/link>/i,
+                /<link>([\s\S]*?)<\/link>/i,
+                /<guid[^>]*>([\s\S]*?)<\/guid>/i,
+            ])
+        );
+        const pubDate = pick(block, [/<pubDate>([\s\S]*?)<\/pubDate>/i]);
+        const descRaw = pick(block, [
+            /<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/i,
+            /<description>([\s\S]*?)<\/description>/i,
+        ]);
+        const description = stripTags(unescape(descRaw));
+        const image = pick(block, [
+            /<media:content[^>]*url=["']([^"']+)["'][^>]*>/i,
+            /<enclosure[^>]*url=["']([^"']+)["'][^>]*>/i,
+        ]);
+
+        // Normalize double slashes if present
+        const urlNorm = link.replace(/^https:\/\/www\.autosport\.com\/+/, "https://www.autosport.com/");
+
+        return {
+            title: title,
+            description,
+            url: urlNorm,
+            source: "Autosport",
+            image: image || "",
+            publishedAt: pubDate || null,
+        };
+    });
+
+    // Enrich top items with Open Graph if missing image/desc
+    try {
+        const top = articles.slice(0, 8);
+        const enriched = await Promise.all(
+            top.map(async (it) => {
+                if (!it.url) return it;
+                try {
+                    const og = await getOpenGraph(it.url);
+                    return {
+                        ...it,
+                        image: it.image || og.image || "",
+                        description: it.description || og.description || "",
+                        publishedAt: it.publishedAt || og.publishedAt || it.publishedAt || null,
+                    };
+                } catch {
+                    return it;
+                }
+            })
+        );
+        articles = enriched.concat(articles.slice(8));
+    } catch (e) {
+        console.warn("[NEWS] Autosport enrich failed:", e.message);
+    }
+
+    cache.set(key, articles);
+    return articles;
 }
 
 // Generic news endpoint
@@ -120,7 +228,19 @@ router.get("/", async (req, res) => {
 // F1-only news
 router.get("/f1", async (_req, res) => {
     try {
-        const articles = await fetchF1News();
+        let articles = [];
+        try {
+            articles = await fetchAutosportRSS();
+        } catch (e) {
+            console.warn("[NEWS] Autosport RSS failed:", e.message);
+        }
+        if (!Array.isArray(articles) || articles.length === 0) {
+            try {
+                articles = await fetchF1News();
+            } catch (e) {
+                console.warn("[NEWS] RapidAPI fallback failed:", e.message);
+            }
+        }
         res.json({ articles });
     } catch (err) {
         console.error("[NEWS] Route error:", err.message);
