@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
+import CompareTool from "../components/CompareTool.jsx";
 
 // --- helper: treat AFC/NFC (and similar) as conferences, not teams
 function isConferenceEntry(t) {
@@ -273,7 +274,7 @@ function NewsCard({ item }) {
 export default function NFLTeams() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
-  const [teamMap, setTeamMap] = useState({}); // <-- NEW: id -> team lookup
+  const [teamMap, setTeamMap] = useState({});
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
@@ -429,7 +430,6 @@ export default function NFLTeams() {
         const sorted = normalized.sort((a, b) => a.name.localeCompare(b.name));
         if (alive) {
           setTeams(sorted);
-          // Build id -> team map for quick lookups in tables
           setTeamMap(Object.fromEntries(sorted.map((t) => [String(t.id), t])));
         }
       } catch (e) {
@@ -461,7 +461,6 @@ export default function NFLTeams() {
     );
   }
 
-  // NEW: Compact team cell with name + logo using teamMap
   function TeamCell({ teamId }) {
     const t = teamMap[String(teamId)] || {};
     const name =
@@ -524,7 +523,7 @@ export default function NFLTeams() {
         </div>
         <div>
           {rows.map((r, i) => {
-            const tid = r.id ?? r.teamId; // handle either shape
+            const tid = r.id ?? r.teamId;
             return (
               <div
                 key={`${title}-${tid}-${i}`}
@@ -613,6 +612,40 @@ export default function NFLTeams() {
     };
   }, []);
 
+  /* ---------- CompareTool data sources ---------- */
+  const loadTeamsForCompare = async () => {
+    const res = await fetch("/api/nfl/teams");
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data?.teams || [];
+    return list.filter((t) => !isConferenceEntry(t));
+  };
+
+  const loadTeamStatsForCompare = async (id) => {
+    const year = new Date().getFullYear(); // align with team page behaviour
+    const res = await fetch(
+      `/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${year}`
+    );
+    if (!res.ok) throw new Error(`stats HTTP ${res.status}`);
+    const json = await res.json();
+    return json?.index || json?.stats || json?.data || json || {};
+  };
+
+  // Nice labels + “lower is better” where appropriate
+  const nflMetricMeta = {
+    totalPointsPerGame: { label: "Points/Game" },
+    yardsPerGame: { label: "Yards/Game" },
+    netYardsPerGame: { label: "Net Yards/Game" },
+    passYardsPerGame: { label: "Pass Yards/Game" },
+    rushYardsPerGame: { label: "Rush Yards/Game" },
+    thirdDownConvPct: { label: "3rd Down %" },
+    redzoneTouchdownPct: { label: "Red Zone TD %" },
+    turnOverDifferential: { label: "Turnover Diff" },
+    turnoversPerGame: { label: "Turnovers/Game", invert: true },
+    pointsAllowedPerGame: { label: "Points Allowed/Game", invert: true },
+    sacksAllowedPerGame: { label: "Sacks Allowed/Game", invert: true },
+  };
+
   // --- Load NFL news/highlights (ESPN feed via /nfl-news)
   useEffect(() => {
     let alive = true;
@@ -695,6 +728,7 @@ export default function NFLTeams() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
         </div>
@@ -737,7 +771,7 @@ export default function NFLTeams() {
           </Panel>
         </div>
 
-        {/* Center: Home / Stats */}
+        {/* Center: Home / Stats / Compare */}
         <div>
           {tab === "home" ? (
             <Panel title="Advertisement Feed">
@@ -784,7 +818,7 @@ export default function NFLTeams() {
                 </div>
               )}
             </Panel>
-          ) : (
+          ) : tab === "stats" ? (
             <Panel title="Today's Summary Stats">
               <div style={{ fontSize: 15, lineHeight: 1.8 }}>
                 {!league ? (
@@ -861,6 +895,15 @@ export default function NFLTeams() {
                   </>
                 )}
               </div>
+            </Panel>
+          ) : (
+            <Panel title="Compare Teams">
+              <CompareTool
+                sport="NFL"
+                loadTeams={loadTeamsForCompare}
+                loadTeamStats={loadTeamStatsForCompare}
+                metricMeta={nflMetricMeta}
+              />
             </Panel>
           )}
         </div>
