@@ -14,7 +14,6 @@ function isConferenceEntry(t) {
 
   const looksLikeConferenceName =
     name === "AFC" || name === "NFC" || name.endsWith(" CONFERENCE");
-
   const looksLikeConferenceAbbr = abbr === "AFC" || abbr === "NFC";
   const looksLikeConferenceType =
     type === "conference" || type === "group" || type === "league";
@@ -138,7 +137,6 @@ function RecentGameRow({ g }) {
    ======================= */
 
 function buildEspnUrl(raw) {
-  // 1) Prefer explicit links from the feed
   const direct =
     raw?.links?.web?.href ||
     raw?.links?.self?.href ||
@@ -147,7 +145,6 @@ function buildEspnUrl(raw) {
     raw?.url;
   if (direct) return direct;
 
-  // 2) Derive from ESPN numeric id when possible
   const idFromNowId =
     typeof raw?.nowId === "string" ? raw.nowId.split("-").pop() : null;
   const idStr = String(raw?.id ?? idFromNowId ?? "").trim();
@@ -155,55 +152,30 @@ function buildEspnUrl(raw) {
 
   const t = String(raw?.type || "").toLowerCase();
   if (isNumeric) {
-    // ESPN article
     if (t === "story" || t === "headlinenews" || t === "article") {
       return `https://www.espn.com/nfl/story/_/id/${idStr}`;
     }
-    // ESPN video/highlight
     if (t === "media" || t === "video" || t.includes("highlight")) {
       return `https://www.espn.com/video/clip?id=${idStr}`;
     }
-    // generic article fallback
     return `https://www.espn.com/nfl/story/_/id/${idStr}`;
   }
-
-  // 3) Last resort fallback
   return "https://www.espn.com/nfl/";
 }
 
 function parseNewsResponse(json) {
-  // Your curl shows: { header, link, language, rel, articles: [...] }
   return Array.isArray(json?.articles) ? json.articles : [];
-}
-
-function pickEspnImage(it) {
-  const imgs = Array.isArray(it.images) ? it.images : [];
-  const header = imgs.find((im) => String(im?.type).toLowerCase() === "header");
-  return header?.url || imgs[0]?.url || "";
-}
-
-function isEspnHighlight(it) {
-  const t = String(it?.type || "").toLowerCase(); // "HeadlineNews", "Story", "Media"
-  const head = String(it?.headline || "").toLowerCase();
-  const desc = String(it?.description || "").toLowerCase();
-  return (
-    t === "media" || head.includes("highlight") || desc.includes("highlight")
-  );
 }
 
 function normaliseEspnItem(raw, idx) {
   const id = String(raw?.id ?? `espn-${idx}`);
   const title = raw?.headline || raw?.title || "Untitled";
-  const url = buildEspnUrl(raw); // <- use the helper above
-
-  // pick header image if present
+  const url = buildEspnUrl(raw);
   const imgs = Array.isArray(raw?.images) ? raw.images : [];
   const header = imgs.find((im) => String(im?.type).toLowerCase() === "header");
   const image = header?.url || imgs[0]?.url || "";
-
   const src = "ESPN";
   const ts = raw?.published || raw?.lastModified || null;
-
   const t = String(raw?.type || "").toLowerCase();
   const head = String(raw?.headline || "").toLowerCase();
   const desc = String(raw?.description || "").toLowerCase();
@@ -214,7 +186,6 @@ function normaliseEspnItem(raw, idx) {
     desc.includes("highlight")
       ? "highlight"
       : "news";
-
   return { id, title, url, image, src, ts, kind };
 }
 
@@ -257,7 +228,6 @@ function NewsCard({ item }) {
           }}
         />
       )}
-
       <div
         style={{
           display: "flex",
@@ -287,13 +257,8 @@ function NewsCard({ item }) {
           </span>
         )}
       </div>
-
       <strong
-        style={{
-          display: "block",
-          fontSize: 15,
-          lineHeight: 1.35,
-        }}
+        style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}
         title={item.title}
       >
         {item.title}
@@ -302,9 +267,13 @@ function NewsCard({ item }) {
   );
 }
 
+// =======================
+// Page
+// =======================
 export default function NFLTeams() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
+  const [teamMap, setTeamMap] = useState({}); // <-- NEW: id -> team lookup
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
@@ -397,13 +366,10 @@ export default function NFLTeams() {
     const now = new Date();
     const combos = [];
 
-    // current year regular (type=2) then postseason (type=3)
     for (let w = 22; w >= 1; w--)
       combos.push({ year: preferredYear, type: 2, week: w });
     for (let w = 5; w >= 1; w--)
       combos.push({ year: preferredYear, type: 3, week: w });
-
-    // previous year regular
     for (let w = 22; w >= 1; w--)
       combos.push({ year: preferredYear - 1, type: 2, week: w });
 
@@ -421,20 +387,16 @@ export default function NFLTeams() {
 
       if (starts.length === 0) continue;
 
-      const allFuture = starts[0] > now; // earliest start is still in the future
-      if (allFuture) continue; // skip future-only weeks
+      const allFuture = starts[0] > now;
+      if (allFuture) continue;
 
       const hasFinal = raw.some(isFinal);
       if (hasFinal && !bestWithFinal) {
         bestWithFinal = { games: normaliseGames(raw), meta };
-        return bestWithFinal; // first match is the latest due to descending loops
+        return bestWithFinal;
       }
-
-      if (!bestStarted) {
-        bestStarted = { games: normaliseGames(raw), meta };
-      }
+      if (!bestStarted) bestStarted = { games: normaliseGames(raw), meta };
     }
-
     return bestWithFinal || bestStarted || { games: [], meta: null };
   }
 
@@ -458,12 +420,18 @@ export default function NFLTeams() {
             t.uid ??
             String(t.slug || t.abbrev || t.name || `team-${i}`),
           name: t.displayName || t.name || t.nickname || t.abbrev || "Unknown",
+          displayName:
+            t.displayName || t.name || t.nickname || t.abbrev || "Unknown",
           city: t.location || t.city || "",
           logo: t.logo || t.logos?.[0]?.href || t.logos?.[0]?.url || "",
         }));
 
         const sorted = normalized.sort((a, b) => a.name.localeCompare(b.name));
-        if (alive) setTeams(sorted);
+        if (alive) {
+          setTeams(sorted);
+          // Build id -> team map for quick lookups in tables
+          setTeamMap(Object.fromEntries(sorted.map((t) => [String(t.id), t])));
+        }
       } catch (e) {
         if (alive) setErr(e.message || "Failed to load NFL teams");
       } finally {
@@ -474,6 +442,7 @@ export default function NFLTeams() {
       alive = false;
     };
   }, []);
+
   function StatCard({ label, value, suffix = "" }) {
     return (
       <div
@@ -489,6 +458,49 @@ export default function NFLTeams() {
           {value == null ? "—" : `${value}${suffix}`}
         </div>
       </div>
+    );
+  }
+
+  // NEW: Compact team cell with name + logo using teamMap
+  function TeamCell({ teamId }) {
+    const t = teamMap[String(teamId)] || {};
+    const name =
+      t.displayName || t.name || t.nickname || t.abbrev || `Team ${teamId}`;
+    return (
+      <Link
+        to={`/nfl/team/${teamId}`}
+        style={{
+          color: "inherit",
+          textDecoration: "none",
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          minWidth: 0,
+        }}
+        title={name}
+      >
+        {t.logo ? (
+          <img
+            src={t.logo}
+            alt=""
+            width={18}
+            height={18}
+            style={{ objectFit: "contain", borderRadius: 4 }}
+          />
+        ) : (
+          <span style={{ width: 18 }} />
+        )}
+        <strong
+          style={{
+            fontSize: 14,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}
+        >
+          {name}
+        </strong>
+      </Link>
     );
   }
 
@@ -511,48 +523,45 @@ export default function NFLTeams() {
           {title}
         </div>
         <div>
-          {rows.map((t, i) => (
-            <div
-              key={`${title}-${t.id}`}
-              style={{
-                display: "grid",
-                gridTemplateColumns: "28px 1fr auto",
-                gap: 10,
-                alignItems: "center",
-                padding: "8px 12px",
-                borderTop: "1px solid #111",
-              }}
-            >
+          {rows.map((r, i) => {
+            const tid = r.id ?? r.teamId; // handle either shape
+            return (
               <div
+                key={`${title}-${tid}-${i}`}
                 style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 6,
-                  background: "#222",
                   display: "grid",
-                  placeItems: "center",
-                  fontSize: 12,
+                  gridTemplateColumns: "28px 1fr auto",
+                  gap: 10,
+                  alignItems: "center",
+                  padding: "8px 12px",
+                  borderTop: "1px solid #111",
                 }}
               >
-                {i + 1}
+                <div
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 6,
+                    background: "#222",
+                    display: "grid",
+                    placeItems: "center",
+                    fontSize: 12,
+                  }}
+                >
+                  {i + 1}
+                </div>
+                <TeamCell teamId={tid} />
+                <div style={{ fontVariantNumeric: "tabular-nums" }}>
+                  {r[valueKey] == null ? "—" : `${r[valueKey]}${suffix}`}
+                </div>
               </div>
-              <Link
-                to={`/nfl/team/${t.id}`}
-                style={{ color: "inherit", textDecoration: "none" }}
-              >
-                <strong style={{ fontSize: 14 }}>Team {t.id}</strong>
-              </Link>
-              <div style={{ fontVariantNumeric: "tabular-nums" }}>
-                {t[valueKey] == null ? "—" : `${t[valueKey]}${suffix}`}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     );
   }
 
-  // inside your page component
   const [league, setLeague] = useState(null);
   useEffect(() => {
     (async () => {
@@ -621,7 +630,6 @@ export default function NFLTeams() {
         const raw = parseNewsResponse(json);
         const norm = raw.map(normaliseEspnItem);
 
-        // newest first
         const byTime = (a, b) => {
           const ta = a.ts ? new Date(a.ts).getTime() : 0;
           const tb = b.ts ? new Date(b.ts).getTime() : 0;
@@ -632,7 +640,6 @@ export default function NFLTeams() {
           .sort(byTime);
         const news = norm.filter((n) => n.kind !== "highlight").sort(byTime);
 
-        // alternate where possible; cap at 8
         const mixed = [];
         let i = 0,
           j = 0;
@@ -705,7 +712,7 @@ export default function NFLTeams() {
           gap: 16,
         }}
       >
-        {/* Left: Recent (now wired) */}
+        {/* Left: Recent */}
         <div>
           <Panel title="Recent">
             {recentErr && <div style={{ color: "tomato" }}>{recentErr}</div>}
@@ -845,7 +852,6 @@ export default function NFLTeams() {
                         rows={league.top.turnover_diff_best}
                         valueKey="turnoverDifferential"
                       />
-                      {/* optional: worst list */}
                       <MiniTable
                         title="Turnover Diff (Worst)"
                         rows={league.top.turnover_diff_worst}
