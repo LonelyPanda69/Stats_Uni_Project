@@ -5,6 +5,68 @@ import NodeCache from "node-cache";
 const router = express.Router();
 const cache = new NodeCache({ stdTTL: 3600 });
 
+router.get("/constructor-standings", async (req, res) => {
+  try {
+    const season = req.query.season || "current";
+    const round = req.query.round; 
+    const key = `f1_constructor_standings_${season}_${round || 'all'}`;
+
+    const cached = cache.get(key);
+    if (cached) {
+      console.log("[F1] cache hit:", key);
+      return res.json(cached);
+    }
+
+    // firsty priority jolpi api then fallback to Ergast
+    const bases = [
+      "https://api.jolpi.ca/ergast/f1",
+      "https://ergast.com/api/f1",
+    ];
+
+    let data = null;
+    let lastError = null;
+    for (const base of bases) {
+      const path = round
+        ? `${base}/${encodeURIComponent(season)}/${encodeURIComponent(round)}/constructorStandings.json`
+        : `${base}/${encodeURIComponent(season)}/constructorStandings.json`;
+      try {
+        const r = await axios.get(path, { timeout: 15000, headers: { 'User-Agent': 'StatNerds Server/1.0' } });
+        data = r.data;
+        break;
+      } catch (e) {
+        lastError = e;
+        console.warn(`[F1] standings fetch failed for ${path}:`, e?.response?.status || e.message);
+      }
+    }
+
+    if (!data) {
+      throw lastError || new Error("All upstream requests failed");
+    }
+    const lists = data?.MRData?.StandingsTable?.StandingsLists || [];
+    const standings = (lists[0]?.ConstructorStandings || []).map((c) => ({
+      position: Number(c.position),
+      points: Number(c.points),
+      wins: Number(c.wins),
+      constructorId: c.Constructor?.constructorId,
+      name: c.Constructor?.name,
+      nationality: c.Constructor?.nationality,
+      url: c.Constructor?.url,
+    }));
+
+    const payload = {
+      season: lists[0]?.season || String(season),
+      round: lists[0]?.round || (round ? String(round) : undefined),
+      standings,
+    };
+    cache.set(key, payload, 600); 
+    console.log("[F1] standings fetched:", season, round || "(full)", `count=${standings.length}`);
+    res.json(payload);
+  } catch (e) {
+    console.error("[F1] /constructor-standings error:", e?.response?.status, e?.response?.data || e.message);
+    res.status(500).json({ error: "Failed to fetch F1 constructor standings" });
+  }
+});
+
 // /api/f1/teams
 router.get("/teams", async (_req, res) => {
   const key = "f1_teams_latest";
