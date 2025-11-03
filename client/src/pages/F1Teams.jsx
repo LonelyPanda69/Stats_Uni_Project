@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import SegmentedToggle from "../components/SegmentedToggle";
 
 function Panel({ title, children }) {
   return (
@@ -90,21 +91,15 @@ export default function F1() {
     <div style={{ padding: 24 }}>
       <div style={{ display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", marginBottom: 24 }}>
         <h1 style={{ margin: 0, fontSize: 36, letterSpacing: 1, textTransform: "uppercase" }}>F1</h1>
-        <div style={{ marginTop: 8, display: "flex", gap: 8 }}>
-          <button
-            onClick={() => setTab("home")}
-            style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #2a2a2a",
-                     background: tab === "home" ? "#2b5cff" : "transparent", color: "#fff" }}
-          >
-            Home
-          </button>
-          <button
-            onClick={() => setTab("stats")}
-            style={{ padding: "6px 12px", borderRadius: 999, border: "1px solid #2a2a2a",
-                     background: tab === "stats" ? "#2b5cff" : "transparent", color: "#fff" }}
-          >
-            Stats
-          </button>
+        <div style={{ marginTop: 8 }}>
+          <SegmentedToggle
+            value={tab}
+            onChange={setTab}
+            options={[
+              { label: "Home", value: "home" },
+              { label: "Stats", value: "stats" },
+            ]}
+          />
         </div>
         <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>Season {new Date().getFullYear()}</div>
       </div>
@@ -115,7 +110,7 @@ export default function F1() {
         </Panel>
 
         {tab === "home" ? (
-          <Panel title="Advertisement Feed">
+          <Panel title="F1 News & Highlights">
             <div style={{ height: 220, display: "grid", placeItems: "center",
                           border: "1px dashed #333", borderRadius: 10, color: "#999" }}>
               🪧 Placeholder — upcoming API-based advertisements here
