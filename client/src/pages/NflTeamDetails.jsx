@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
+import CompareTool from "../components/CompareTool.jsx"; // ⬅️ NEW
 
 /* =======================
    Small UI bits
@@ -798,6 +799,40 @@ export default function NFLTeamDetails() {
     }
   }
 
+  /* ---------- CompareTool data sources ---------- */
+  const loadTeamsForCompare = async () => {
+    const res = await fetch("/api/nfl/teams");
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data?.teams || [];
+    return list.filter((t) => !isConferenceEntry(t));
+  };
+
+  const loadTeamStatsForCompare = async (id) => {
+    const res = await fetch(
+      `/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${statsYear}`
+    );
+    if (!res.ok) throw new Error(`stats HTTP ${res.status}`);
+    const json = await res.json();
+    // Use the flat index map for easy numeric comparisons
+    return json?.index || {};
+  };
+
+  // Nice labels + “lower is better” where appropriate
+  const nflMetricMeta = {
+    totalPointsPerGame: { label: "Points/Game" },
+    yardsPerGame: { label: "Yards/Game" },
+    netYardsPerGame: { label: "Net Yards/Game" },
+    passYardsPerGame: { label: "Pass Yards/Game" },
+    rushYardsPerGame: { label: "Rush Yards/Game" },
+    thirdDownConvPct: { label: "3rd Down %" },
+    redzoneTouchdownPct: { label: "Red Zone TD %" },
+    turnOverDifferential: { label: "Turnover Diff" },
+    turnoversPerGame: { label: "Turnovers/Game", invert: true },
+    pointsAllowedPerGame: { label: "Points Allowed/Game", invert: true },
+    sacksAllowedPerGame: { label: "Sacks Allowed/Game", invert: true },
+  };
+
   /* ---------- render ---------- */
   if (loadingTeam) return <div style={{ padding: 24 }}>Loading team…</div>;
   if (teamErr)
@@ -832,6 +867,7 @@ export default function NFLTeamDetails() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
           {tab === "stats" && (
@@ -847,7 +883,6 @@ export default function NFLTeamDetails() {
                   padding: "6px 8px",
                 }}
               >
-                {/* Quick year options; extend as needed */}
                 {[
                   new Date().getFullYear(),
                   new Date().getFullYear() - 1,
@@ -948,7 +983,7 @@ export default function NFLTeamDetails() {
           </Panel>
         </div>
 
-        {/* Center: Home / Stats */}
+        {/* Center: Home / Stats / Compare */}
         <div>
           {tab === "home" ? (
             <Panel title="Advertisement Feed">
@@ -995,7 +1030,7 @@ export default function NFLTeamDetails() {
                 </div>
               )}
             </Panel>
-          ) : (
+          ) : tab === "stats" ? (
             <Panel title="Team Stats">
               {statsErr && <div style={{ color: "tomato" }}>{statsErr}</div>}
               {!statsErr && statsLoading && (
@@ -1055,6 +1090,21 @@ export default function NFLTeamDetails() {
                     ))}
                 </>
               )}
+            </Panel>
+          ) : (
+            <Panel title="Compare Teams">
+              {/* CompareTool plugged into your Express endpoints */}
+              <CompareTool
+                sport="NFL"
+                loadTeams={loadTeamsForCompare}
+                loadTeamStats={loadTeamStatsForCompare}
+                metricMeta={nflMetricMeta}
+                initialTeamA={teamId} // preselect current team
+              />
+              <div style={{ marginTop: 8, fontSize: 12, opacity: 0.65 }}>
+                Comparing stats for season {statsYear}. Change year on the Stats
+                tab if you want to refresh comparison season.
+              </div>
             </Panel>
           )}
         </div>
