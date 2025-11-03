@@ -1,9 +1,31 @@
 // src/pages/NflStats.jsx
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 
-/* ========== Shared UI (same as your NFL pages) ========== */
+/* =======================
+   Helpers
+   ======================= */
+function isConferenceEntry(t) {
+  const name = String(t.displayName || t.name || t.nickname || "")
+    .trim()
+    .toUpperCase();
+  const abbr = String(t.abbrev || t.abbreviation || "")
+    .trim()
+    .toUpperCase();
+  const type = String(t.type || t.groupType || t.category || "").toLowerCase();
+  return (
+    name === "AFC" ||
+    name === "NFC" ||
+    name.endsWith(" CONFERENCE") ||
+    abbr === "AFC" ||
+    abbr === "NFC" ||
+    type === "conference" ||
+    type === "group" ||
+    type === "league"
+  );
+}
+
 function Panel({ title, children }) {
   return (
     <section
@@ -87,7 +109,6 @@ function RecentGameRow({ g }) {
     g.status === "scheduled"
       ? new Date(g.start).toLocaleString()
       : (g.status || "").toUpperCase();
-
   return (
     <div
       key={g.id}
@@ -113,400 +134,289 @@ function RecentGameRow({ g }) {
   );
 }
 
-/* ========== API config ========== */
+/* =======================
+   News helpers (ESPN-shaped)
+   ======================= */
+function buildEspnUrl(raw) {
+  const direct =
+    raw?.links?.web?.href ||
+    raw?.links?.self?.href ||
+    raw?.web?.href ||
+    raw?.href ||
+    raw?.url;
+  if (direct) return direct;
+
+  const idFromNowId =
+    typeof raw?.nowId === "string" ? raw.nowId.split("-").pop() : null;
+  const idStr = String(raw?.id ?? idFromNowId ?? "").trim();
+  const isNumeric = /^\d+$/.test(idStr);
+  const t = String(raw?.type || "").toLowerCase();
+
+  if (isNumeric) {
+    if (t === "story" || t === "headlinenews" || t === "article") {
+      return `https://www.espn.com/nfl/story/_/id/${idStr}`;
+    }
+    if (t === "media" || t === "video" || t.includes("highlight")) {
+      return `https://www.espn.com/video/clip?id=${idStr}`;
+    }
+    return `https://www.espn.com/nfl/story/_/id/${idStr}`;
+  }
+  return "https://www.espn.com/nfl/";
+}
+function parseNewsResponse(json) {
+  return Array.isArray(json?.articles) ? json.articles : [];
+}
+function normaliseEspnItem(raw, idx) {
+  const id = String(raw?.id ?? `espn-${idx}`);
+  const title = raw?.headline || raw?.title || "Untitled";
+  const url = buildEspnUrl(raw);
+  const imgs = Array.isArray(raw?.images) ? raw.images : [];
+  const header = imgs.find((im) => String(im?.type).toLowerCase() === "header");
+  const image = header?.url || imgs[0]?.url || "";
+  const src = "ESPN";
+  const ts = raw?.published || raw?.lastModified || null;
+
+  const t = String(raw?.type || "").toLowerCase();
+  const head = String(raw?.headline || "").toLowerCase();
+  const desc = String(raw?.description || "").toLowerCase();
+  const kind =
+    t === "media" ||
+    t === "video" ||
+    head.includes("highlight") ||
+    desc.includes("highlight")
+      ? "highlight"
+      : "news";
+
+  return { id, title, url, image, src, ts, kind };
+}
+function formatRelTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return d.toLocaleDateString();
+}
+function NewsCard({ item }) {
+  return (
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: "block",
+        padding: 12,
+        border: "1px solid #222",
+        borderRadius: 10,
+        background: "#111",
+        textDecoration: "none",
+        color: "inherit",
+      }}
+    >
+      {item.image && (
+        <img
+          src={item.image}
+          alt=""
+          style={{
+            width: "100%",
+            height: "auto",
+            display: "block",
+            borderRadius: 8,
+            marginBottom: 8,
+          }}
+        />
+      )}
+      <div
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          marginBottom: 6,
+        }}
+      >
+        {item.kind === "highlight" && (
+          <span
+            style={{
+              fontSize: 11,
+              padding: "2px 6px",
+              borderRadius: 6,
+              background: "#1f2937",
+              border: "1px solid #334155",
+              opacity: 0.9,
+            }}
+          >
+            Highlights
+          </span>
+        )}
+        <span style={{ fontSize: 11, opacity: 0.7 }}>{item.src}</span>
+        {item.ts && (
+          <span style={{ fontSize: 11, opacity: 0.6, marginLeft: "auto" }}>
+            {formatRelTime(item.ts)}
+          </span>
+        )}
+      </div>
+      <strong
+        style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}
+        title={item.title}
+      >
+        {item.title}
+      </strong>
+    </a>
+  );
+}
+
+/* =======================
+   API config
+   ======================= */
 const NFL_API = "https://nfl-api-data.p.rapidapi.com";
 const RAPID_HEADERS = {
   "x-rapidapi-host": "nfl-api-data.p.rapidapi.com",
   "x-rapidapi-key": "dcaf562b23msha2bcc8c31a69e2fp1e57d2jsn984f09ffea81",
 };
 
-/* ========== Helpers shared with your home page ========== */
-function isConferenceEntry(t) {
-  const name = String(t.displayName || t.name || t.nickname || "")
-    .trim()
-    .toUpperCase();
-  const abbr = String(t.abbrev || t.abbreviation || "")
-    .trim()
-    .toUpperCase();
-  const type = String(t.type || t.groupType || t.category || "").toLowerCase();
-  const looksLikeConferenceName =
-    name === "AFC" || name === "NFC" || name.endsWith(" CONFERENCE");
-  const looksLikeConferenceAbbr = abbr === "AFC" || abbr === "NFC";
-  const looksLikeConferenceType =
-    type === "conference" || type === "group" || type === "league";
-  return (
-    looksLikeConferenceName ||
-    looksLikeConferenceAbbr ||
-    looksLikeConferenceType
-  );
-}
-
-function getEventStart(ev) {
-  const comp = ev?.competitions?.[0] || {};
-  const iso = ev?.date || comp?.date || ev?.startDate || ev?.startTime || null;
-  return iso ? new Date(iso) : null;
-}
-
-function isFinal(ev) {
-  const comp = ev?.competitions?.[0] || {};
-  const stName = ev?.status?.type?.name || comp?.status?.type?.name || "";
-  const stState = ev?.status?.type?.state || comp?.status?.type?.state || "";
-  return (
-    String(stState).toLowerCase() === "post" ||
-    String(stName).toLowerCase().includes("final")
-  );
-}
-
-function normaliseGames(raw) {
-  const unwrap = (v) => {
-    if (v == null) return null;
-    if (typeof v === "object") {
-      if ("value" in v && v.value != null) return String(v.value);
-      if ("displayValue" in v && v.displayValue != null)
-        return String(v.displayValue);
-    }
-    const n = Number(v);
-    return Number.isFinite(n) ? String(n) : String(v);
-  };
-
-  const readScore = (comp) => {
-    if (!comp) return "";
-    let s =
-      unwrap(comp.score) ??
-      unwrap(comp.team?.score) ??
-      unwrap(comp.points) ??
-      unwrap(comp.total);
-    if ((s == null || s === "") && Array.isArray(comp.linescores)) {
-      const sum = comp.linescores.reduce((acc, ls) => {
-        const v =
-          unwrap(ls?.value) ?? unwrap(ls?.displayValue) ?? unwrap(ls?.score);
-        const n = Number(v);
-        return acc + (Number.isFinite(n) ? n : 0);
-      }, 0);
-      s = String(sum);
-    }
-    return s ?? "";
-  };
-
-  return raw.map((g) => {
-    const comp = g?.competitions?.[0] || {};
-    const competitors = comp?.competitors || [];
-    const home =
-      competitors.find((c) => c.homeAway === "home") || g?.homeTeam || {};
-    const away =
-      competitors.find((c) => c.homeAway === "away") || g?.awayTeam || {};
-    const homeName =
-      home?.team?.displayName || home?.displayName || home?.name || "Home";
-    const awayName =
-      away?.team?.displayName || away?.displayName || away?.name || "Away";
-    const homeScore = readScore(home);
-    const awayScore = readScore(away);
-    const statusName =
-      g?.status?.type?.name ||
-      comp?.status?.type?.name ||
-      g?.status ||
-      (comp?.status?.type?.state === "in" ? "inprogress" : "scheduled");
-    const start = g?.date || comp?.date || g?.startDate || g?.startTime || null;
-    return {
-      id:
-        g?.id || g?.uid || `${homeName}-${awayName}-${start || Math.random()}`,
-      homeName,
-      homeScore,
-      awayName,
-      awayScore,
-      status: String(statusName || "").toLowerCase(),
-      start,
-    };
-  });
-}
-
-// ---- rate limit helpers ----
-const S_CACHE_KEY = "nfl:leaders:v1"; // bump version when you change shape
-const S_CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function fetchWithRetry(
-  url,
-  options = {},
-  { retries = 3, baseDelay = 600 } = {}
-) {
-  for (let attempt = 0; ; attempt++) {
-    const res = await fetch(url, options);
-    if (res.ok) return res;
-    const status = res.status;
-
-    // Backoff on 429/5xx
-    if (
-      (status === 429 || (status >= 500 && status < 600)) &&
-      attempt < retries
-    ) {
-      // server may return a Retry-After header (seconds)
-      const ra = res.headers.get("Retry-After");
-      const serverDelay = ra ? Number(ra) * 1000 : 0;
-      const jitter = Math.floor(Math.random() * 300);
-      const backoff = serverDelay || baseDelay * Math.pow(2, attempt) + jitter;
-      await sleep(backoff);
-      continue;
-    }
-
-    // Other statuses: throw
-    const text = await res.text().catch(() => "");
-    const err = new Error(`HTTP ${status} for ${url} ${text?.slice(0, 120)}`);
-    err.status = status;
-    throw err;
-  }
-}
-
-// Simple concurrency pool
-async function runWithPool(items, limit, worker) {
-  const results = new Array(items.length);
-  let i = 0;
-  const workers = new Array(Math.min(limit, items.length))
-    .fill(0)
-    .map(async () => {
-      while (i < items.length) {
-        const cur = i++;
-        results[cur] = await worker(items[cur], cur).catch(() => ({}));
-        // tiny gap to be extra polite
-        await sleep(150);
-      }
-    });
-  await Promise.all(workers);
-  return results;
-}
-
-// Session cache helpers
-function readSessionCache() {
-  try {
-    const raw = sessionStorage.getItem(S_CACHE_KEY);
-    if (!raw) return null;
-    const { at, data } = JSON.parse(raw);
-    if (!at || Date.now() - at > S_CACHE_TTL_MS) return null;
-    return data;
-  } catch {
-    return null;
-  }
-}
-function writeSessionCache(data) {
-  try {
-    sessionStorage.setItem(
-      S_CACHE_KEY,
-      JSON.stringify({ at: Date.now(), data })
-    );
-  } catch {}
-}
-
-async function fetchScoreboardWeek(year, type, week) {
-  const res = await fetch(
-    `${NFL_API}/nfl-scoreboard-week-type?year=${encodeURIComponent(
-      year
-    )}&type=${encodeURIComponent(type)}&week=${encodeURIComponent(week)}`,
-    { headers: RAPID_HEADERS }
-  );
-  if (!res.ok) return { events: [], meta: { year, type, week } };
-  const j = await res.json();
-  const events = j?.events || j?.items || j?.games || [];
-  return { events, meta: { year, type, week } };
-}
-
-async function findLatestWeekWithGames(preferredYear) {
-  const now = new Date();
-  const combos = [];
-  for (let w = 22; w >= 1; w--)
-    combos.push({ year: preferredYear, type: 2, week: w });
-  for (let w = 5; w >= 1; w--)
-    combos.push({ year: preferredYear, type: 3, week: w });
-  for (let w = 22; w >= 1; w--)
-    combos.push({ year: preferredYear - 1, type: 2, week: w });
-
-  for (const c of combos) {
-    const { events, meta } = await fetchScoreboardWeek(c.year, c.type, c.week);
-    if (!Array.isArray(events) || !events.length) continue;
-    const starts = events
-      .map(getEventStart)
-      .filter(Boolean)
-      .sort((a, b) => a - b);
-    if (!starts.length || starts[0] > now) continue; // skip future-only weeks
-    // prefer the first with a final; combos are newest first
-    if (events.some(isFinal)) return { games: normaliseGames(events), meta };
-    // otherwise first started week is fine
-    return { games: normaliseGames(events), meta };
-  }
-  return { games: [], meta: null };
-}
-
-/* ========== Leaders parsing (defensive) ========== */
-const CATEGORIES = [
-  {
-    id: "passYds",
-    title: "Passing Yards",
-    hints: [/pass/i],
-    keys: [/pass.*yd/i, /\bpy?ds?\b/i],
-  },
-  {
-    id: "passTd",
-    title: "Passing TDs",
-    hints: [/pass/i],
-    keys: [/pass.*td/i, /\bptds?\b/i, /\btds?\b/i],
-  },
-  {
-    id: "rushYds",
-    title: "Rushing Yards",
-    hints: [/rush/i],
-    keys: [/rush.*yd/i, /\bry?ds?\b/i],
-  },
-  {
-    id: "recvYds",
-    title: "Receiving Yards",
-    hints: [/receiv|rec\b/i],
-    keys: [/rec.*yd/i, /\brec.*yds?\b/i],
-  },
-  {
-    id: "sacks",
-    title: "Sacks",
-    hints: [/def|sack/i],
-    keys: [/^sacks?$/i, /\bsacks?\b/i],
-  },
-  {
-    id: "ints",
-    title: "Interceptions",
-    hints: [/def|intercept/i],
-    keys: [/^interceptions?$/i, /\bints?\b/i],
-  },
-];
-
-const num = (v) => {
-  if (v == null) return null;
-  if (typeof v === "object") {
-    if (v.value != null) return Number(v.value);
-    if (v.displayValue != null) return Number(v.displayValue);
-  }
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
-
-function readAthleteInfo(entry) {
-  const ath = entry?.athlete || entry?.player || entry?.athl || entry;
-  const name =
-    ath?.displayName || ath?.fullName || ath?.name || entry?.name || "Unknown";
-  const teamName =
-    ath?.team?.displayName ||
-    ath?.team?.name ||
-    entry?.team?.displayName ||
-    entry?.team?.name ||
-    "";
-  const headshot =
-    ath?.headshot?.href || ath?.headshot?.url || entry?.headshot || "";
-  return { name, teamName, headshot };
-}
-
-// Try several common shapes to extract a stat value for a category
-function pickStat(entry, cat) {
-  const fields = [];
-  fields.push({ k: "value", v: entry?.value });
-  fields.push({ k: "displayValue", v: entry?.displayValue });
-
-  const arrays = []
-    .concat(entry?.stats || [])
-    .concat(entry?.statistics || [])
-    .concat(entry?.metrics || []);
-  for (const st of arrays) {
-    fields.push({
-      k: String(
-        st?.name || st?.displayName || st?.abbreviation || ""
-      ).toLowerCase(),
-      v: st?.value ?? st?.displayValue,
-    });
-  }
-  for (const [k, v] of Object.entries(entry || {})) {
-    if (k === "athlete" || k === "player" || k === "team") continue;
-    fields.push({ k: k.toLowerCase(), v });
-  }
-
-  let best = null;
-  for (const f of fields) {
-    if (!f.k) continue;
-    for (const rx of cat.keys) {
-      if (rx.test(f.k)) {
-        const nv = num(f.v);
-        if (nv != null && (best == null || nv > best)) best = nv;
-      }
-    }
-  }
-  return best;
-}
-
-function flattenTeamLeaders(json) {
-  const out = {};
-  const groups =
-    json?.items ||
-    json?.leaders ||
-    json?.categories ||
-    json?.groups ||
-    (Array.isArray(json) ? json : []) ||
-    [];
-
-  for (const group of groups) {
-    const entries =
-      group?.leaders ||
-      group?.athletes ||
-      group?.items ||
-      group?.stats ||
-      group?.players ||
-      [];
-
-    for (const entry of entries) {
-      const info = readAthleteInfo(entry);
-      for (const cat of CATEGORIES) {
-        const val = pickStat(entry, cat);
-        if (val == null) continue;
-        const rec = { ...info, value: val, cat: cat.id };
-        if (!out[cat.id]) out[cat.id] = [];
-        out[cat.id].push(rec);
-      }
-    }
-  }
-  return out;
-}
-
-function mergeLeaderMaps(maps) {
-  const out = {};
-  for (const m of maps) {
-    for (const [cat, arr] of Object.entries(m)) {
-      if (!out[cat]) out[cat] = [];
-      out[cat] = out[cat].concat(arr);
-    }
-  }
-  return out;
-}
-
-function dedupeByPlayerTeam(arr) {
-  const best = new Map();
-  for (const r of arr) {
-    const key = `${r.name}::${r.teamName}`;
-    const prev = best.get(key);
-    if (!prev || r.value > prev.value) best.set(key, r);
-  }
-  return Array.from(best.values());
-}
-
-/* ========== Page ========== */
+/* =======================
+   Page
+   ======================= */
 export default function NflStats() {
-  const [tab, setTab] = useState("stats"); // default to stats
+  const [tab, setTab] = useState("home");
+
+  // Ladder
   const [teams, setTeams] = useState([]);
   const [ladderErr, setLadderErr] = useState("");
   const [loadingLadder, setLoadingLadder] = useState(true);
 
+  // Recent games
   const [recentGames, setRecentGames] = useState([]);
   const [recentErr, setRecentErr] = useState("");
   const [recentMeta, setRecentMeta] = useState(null);
 
-  const [leaders, setLeaders] = useState({});
-  const [leadersErr, setLeadersErr] = useState("");
-  const [leadersLoading, setLeadersLoading] = useState(true);
+  // News
+  const [newsItems, setNewsItems] = useState([]);
+  const [newsErr, setNewsErr] = useState("");
+  const [newsLoading, setNewsLoading] = useState(true);
 
-  // Ladder teams
+  // ---- scoreboard helpers (same as /nfl)
+  async function fetchScoreboardWeek(year, type, week) {
+    const res = await fetch(
+      `${NFL_API}/nfl-scoreboard-week-type?year=${encodeURIComponent(
+        year
+      )}&type=${encodeURIComponent(type)}&week=${encodeURIComponent(week)}`,
+      { headers: RAPID_HEADERS }
+    );
+    if (!res.ok) return { events: [], meta: { year, type, week } };
+    const j = await res.json();
+    const events = j?.events || j?.items || j?.games || [];
+    return { events, meta: { year, type, week } };
+  }
+  function getEventStart(ev) {
+    const comp = ev?.competitions?.[0] || {};
+    const iso =
+      ev?.date || comp?.date || ev?.startDate || ev?.startTime || null;
+    return iso ? new Date(iso) : null;
+  }
+  function isFinal(ev) {
+    const comp = ev?.competitions?.[0] || {};
+    const stName = ev?.status?.type?.name || comp?.status?.type?.name || "";
+    const stState = ev?.status?.type?.state || comp?.status?.type?.state || "";
+    return (
+      String(stState).toLowerCase() === "post" ||
+      String(stName).toLowerCase().includes("final")
+    );
+  }
+  function normaliseGames(raw) {
+    const unwrap = (v) => {
+      if (v == null) return null;
+      if (typeof v === "object") {
+        if ("value" in v && v.value != null) return String(v.value);
+        if ("displayValue" in v && v.displayValue != null)
+          return String(v.displayValue);
+      }
+      const n = Number(v);
+      return Number.isFinite(n) ? String(n) : String(v);
+    };
+    const readScore = (comp) => {
+      if (!comp) return "";
+      let s =
+        unwrap(comp.score) ??
+        unwrap(comp.team?.score) ??
+        unwrap(comp.points) ??
+        unwrap(comp.total);
+      if ((s == null || s === "") && Array.isArray(comp.linescores)) {
+        const sum = comp.linescores.reduce((acc, ls) => {
+          const v =
+            unwrap(ls?.value) ?? unwrap(ls?.displayValue) ?? unwrap(ls?.score);
+          const n = Number(v);
+          return acc + (Number.isFinite(n) ? n : 0);
+        }, 0);
+        s = String(sum);
+      }
+      return s ?? "";
+    };
+    return raw.map((g) => {
+      const comp = g?.competitions?.[0] || {};
+      const competitors = comp?.competitors || [];
+      const home =
+        competitors.find((c) => c.homeAway === "home") || g?.homeTeam || {};
+      const away =
+        competitors.find((c) => c.homeAway === "away") || g?.awayTeam || {};
+      const homeName =
+        home?.team?.displayName || home?.displayName || home?.name || "Home";
+      const awayName =
+        away?.team?.displayName || away?.displayName || away?.name || "Away";
+      const homeScore = readScore(home);
+      const awayScore = readScore(away);
+      const status =
+        g?.status?.type?.name ||
+        comp?.status?.type?.name ||
+        g?.status ||
+        (comp?.status?.type?.state === "in" ? "inprogress" : "scheduled");
+      const start =
+        g?.date || comp?.date || g?.startDate || g?.startTime || null;
+      return {
+        id:
+          g?.id ||
+          g?.uid ||
+          `${homeName}-${awayName}-${start || Math.random()}`,
+        homeName,
+        homeScore: homeScore === undefined ? "" : String(homeScore),
+        awayName,
+        awayScore: awayScore === undefined ? "" : String(awayScore),
+        status: String(status || "").toLowerCase(),
+        start,
+      };
+    });
+  }
+  async function findLatestWeekWithGames(preferredYear) {
+    const now = new Date();
+    const combos = [];
+    for (let w = 22; w >= 1; w--)
+      combos.push({ year: preferredYear, type: 2, week: w });
+    for (let w = 5; w >= 1; w--)
+      combos.push({ year: preferredYear, type: 3, week: w });
+    for (let w = 22; w >= 1; w--)
+      combos.push({ year: preferredYear - 1, type: 2, week: w });
+
+    for (const c of combos) {
+      const { events, meta } = await fetchScoreboardWeek(
+        c.year,
+        c.type,
+        c.week
+      );
+      if (!Array.isArray(events) || !events.length) continue;
+      const starts = events
+        .map(getEventStart)
+        .filter(Boolean)
+        .sort((a, b) => a - b);
+      if (!starts.length || starts[0] > now) continue; // skip future-only weeks
+      // prefer a week with a final; otherwise first started week is ok
+      if (events.some(isFinal)) return { games: normaliseGames(events), meta };
+      return { games: normaliseGames(events), meta };
+    }
+    return { games: [], meta: null };
+  }
+
+  /* ---------- Load ladder (right column) ---------- */
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -542,7 +452,7 @@ export default function NflStats() {
     };
   }, []);
 
-  // Recent week (same logic as home)
+  /* ---------- Load “Recent” (left column) ---------- */
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -581,87 +491,46 @@ export default function NflStats() {
     };
   }, []);
 
-  // Leaders (league-wide, aggregated from team endpoints)
+  /* ---------- Load NFL news/highlights (center → Home) ---------- */
   useEffect(() => {
     let alive = true;
-
-    async function fetchTeamLeaders(teamId) {
-      // Primary + fallback; adjust if your API needs &year=
-      const tries = [
-        `${NFL_API}/nfl-team-leaders?id=${encodeURIComponent(teamId)}`,
-        `${NFL_API}/nfl-team-statistics?id=${encodeURIComponent(teamId)}`,
-      ];
-      for (const url of tries) {
-        const r = await fetchWithRetry(
-          url,
-          { headers: RAPID_HEADERS },
-          { retries: 3, baseDelay: 800 }
-        );
-        if (r.ok) {
-          const j = await r.json();
-          const flat = flattenTeamLeaders(j);
-          if (Object.keys(flat).length) return flat;
-        }
-      }
-      return {};
-    }
-
     (async () => {
       try {
-        setLeadersLoading(true);
-        setLeadersErr("");
+        setNewsLoading(true);
+        setNewsErr("");
+        const res = await fetch(`${NFL_API}/nfl-news`, {
+          headers: RAPID_HEADERS,
+        });
+        if (!res.ok) throw new Error(`news HTTP ${res.status}`);
+        const json = await res.json();
 
-        // Try cache first
-        const cached = readSessionCache();
-        if (cached && alive) {
-          setLeaders(cached);
-          setLeadersLoading(false);
-          return;
+        const raw = parseNewsResponse(json);
+        const norm = raw.map(normaliseEspnItem);
+
+        const byTime = (a, b) => {
+          const ta = a.ts ? new Date(a.ts).getTime() : 0;
+          const tb = b.ts ? new Date(b.ts).getTime() : 0;
+          return tb - ta;
+        };
+        const highlights = norm
+          .filter((n) => n.kind === "highlight")
+          .sort(byTime);
+        const news = norm.filter((n) => n.kind !== "highlight").sort(byTime);
+
+        const mixed = [];
+        let i = 0,
+          j = 0;
+        while (mixed.length < 8 && (i < highlights.length || j < news.length)) {
+          if (i < highlights.length) mixed.push(highlights[i++]);
+          if (mixed.length < 8 && j < news.length) mixed.push(news[j++]);
         }
-
-        // Need team ids (filtered)
-        const teamsRes = await fetchWithRetry(
-          "/api/nfl/teams",
-          {},
-          { retries: 2, baseDelay: 500 }
-        );
-        if (!teamsRes.ok) throw new Error(`teams HTTP ${teamsRes.status}`);
-        const data = await teamsRes.json();
-        const list = (Array.isArray(data) ? data : data?.teams || [])
-          .filter((t) => !isConferenceEntry(t))
-          .map((t, i) => ({
-            id:
-              t.id ??
-              t.teamId ??
-              t.uid ??
-              String(t.slug || t.abbrev || t.name || `team-${i}`),
-          }));
-
-        // Concurrency limit to avoid 429 (try 3–4)
-        const perTeam = await runWithPool(
-          list,
-          4,
-          async (t) => await fetchTeamLeaders(t.id)
-        );
-
-        const merged = mergeLeaderMaps(perTeam);
-        const ranked = {};
-        for (const cat of CATEGORIES) {
-          const arr = dedupeByPlayerTeam(merged[cat.id] || []);
-          arr.sort((a, b) => b.value - a.value);
-          ranked[cat.id] = arr.slice(0, 10);
-        }
-
-        if (!alive) return;
-        setLeaders(ranked);
-        writeSessionCache(ranked); // cache for 10 minutes
+        if (alive) setNewsItems(mixed);
       } catch (e) {
-        if (alive) setLeadersErr(e.message || "Failed to load leaders");
+        if (alive) setNewsErr(e.message || "Failed to load NFL news");
       } finally {
-        if (alive) setLeadersLoading(false);
+        if (alive) setNewsLoading(false);
       }
     })();
-
     return () => {
       alive = false;
     };
@@ -669,7 +538,7 @@ export default function NflStats() {
 
   return (
     <div style={{ padding: 24 }}>
-      {/* Header to match home page, but we only show the Stats tab here */}
+      {/* Page header (same vibe as /nfl) */}
       <div
         style={{
           display: "flex",
@@ -703,11 +572,11 @@ export default function NflStats() {
         </div>
 
         <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>
-          Leaders • Season {new Date().getFullYear()}
+          Season {new Date().getFullYear()}
         </div>
       </div>
 
-      {/* 3-column layout identical to home: [left recent] [center leaders] [right ladder] */}
+      {/* 3-column layout: [left recent] [center feed/summary] [right ladder] */}
       <div
         style={{
           display: "grid",
@@ -740,132 +609,67 @@ export default function NflStats() {
           </Panel>
         </div>
 
-        {/* Center: Leaders (instead of ads) */}
+        {/* Center: Home / Stats */}
         <div>
-          <Panel title="League Leaders">
-            {leadersErr && <div style={{ color: "tomato" }}>{leadersErr}</div>}
-            {!leadersErr && leadersLoading && (
-              <div
-                style={{
-                  height: 220,
-                  display: "grid",
-                  placeItems: "center",
-                  border: "1px dashed #333",
-                  borderRadius: 10,
-                  color: "#999",
-                }}
-              >
-                Loading leaders…
+          {tab === "home" ? (
+            <Panel title="Advertisement Feed">
+              {newsErr && <div style={{ color: "tomato" }}>{newsErr}</div>}
+              {!newsErr && newsLoading && (
+                <div
+                  style={{
+                    height: 220,
+                    display: "grid",
+                    placeItems: "center",
+                    border: "1px dashed #333",
+                    borderRadius: 10,
+                    color: "#999",
+                  }}
+                >
+                  Loading latest NFL clips & news…
+                </div>
+              )}
+              {!newsErr && !newsLoading && newsItems.length === 0 && (
+                <div
+                  style={{
+                    height: 220,
+                    display: "grid",
+                    placeItems: "center",
+                    border: "1px dashed #333",
+                    borderRadius: 10,
+                    color: "#999",
+                  }}
+                >
+                  No content found. Try again later.
+                </div>
+              )}
+              {!newsErr && !newsLoading && newsItems.length > 0 && (
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "1fr",
+                    gap: 12,
+                  }}
+                >
+                  {newsItems.map((n) => (
+                    <NewsCard key={n.id} item={n} />
+                  ))}
+                </div>
+              )}
+            </Panel>
+          ) : (
+            <Panel title="Today's Summary Stats">
+              <div style={{ fontSize: 15, lineHeight: 1.8 }}>
+                <div>
+                  🏈 Teams Loaded: <strong>{teams.length}</strong>
+                </div>
+                <div style={{ opacity: 0.7, fontSize: 13, marginTop: 8 }}>
+                  Replace this panel with aggregated league numbers (e.g.,
+                  average PPG, top offense/defense, etc.) once you wire your own
+                  endpoints.
+                </div>
               </div>
-            )}
-            {!leadersErr && !leadersLoading && (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 16,
-                }}
-              >
-                {CATEGORIES.map((cat) => {
-                  const rows = leaders[cat.id] || [];
-                  return (
-                    <Panel key={cat.id} title={cat.title}>
-                      {rows.length === 0 ? (
-                        <div style={{ opacity: 0.7 }}>No data.</div>
-                      ) : (
-                        <div>
-                          {rows.map((r, i) => (
-                            <div
-                              key={`${cat.id}-${r.name}-${r.teamName}`}
-                              style={{
-                                display: "grid",
-                                gridTemplateColumns: "28px 28px 1fr auto",
-                                gap: 10,
-                                alignItems: "center",
-                                padding: "8px 0",
-                                borderBottom: "1px solid #222",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  width: 22,
-                                  height: 22,
-                                  borderRadius: 6,
-                                  background: "#222",
-                                  display: "grid",
-                                  placeItems: "center",
-                                  fontSize: 12,
-                                }}
-                              >
-                                {i + 1}
-                              </div>
-                              {r.headshot ? (
-                                <img
-                                  src={r.headshot}
-                                  alt=""
-                                  width={22}
-                                  height={22}
-                                  style={{
-                                    objectFit: "cover",
-                                    borderRadius: 6,
-                                  }}
-                                />
-                              ) : (
-                                <div
-                                  style={{
-                                    width: 22,
-                                    height: 22,
-                                    background: "#222",
-                                    borderRadius: 6,
-                                  }}
-                                />
-                              )}
-                              <div style={{ overflow: "hidden" }}>
-                                <strong
-                                  style={{
-                                    fontSize: 14,
-                                    display: "block",
-                                    whiteSpace: "nowrap",
-                                    textOverflow: "ellipsis",
-                                    overflow: "hidden",
-                                  }}
-                                  title={r.name}
-                                >
-                                  {r.name}
-                                </strong>
-                                <div
-                                  style={{
-                                    fontSize: 12,
-                                    opacity: 0.7,
-                                    whiteSpace: "nowrap",
-                                    textOverflow: "ellipsis",
-                                    overflow: "hidden",
-                                  }}
-                                  title={r.teamName}
-                                >
-                                  {r.teamName}
-                                </div>
-                              </div>
-                              <div
-                                style={{
-                                  fontVariantNumeric: "tabular-nums",
-                                  opacity: 0.9,
-                                  minWidth: 56,
-                                  textAlign: "right",
-                                }}
-                              >
-                                {r.value}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </Panel>
-                  );
-                })}
-              </div>
-            )}
-          </Panel>
+            </Panel>
+          )}
         </div>
 
         {/* Right: Ladder */}
