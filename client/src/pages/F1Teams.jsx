@@ -187,6 +187,107 @@ export default function F1() {
   const totalPoints = useMemo(() => standings.reduce((s, t) => s + (t.points || 0), 0), [standings]);
   const avgPoints = totalTeams ? (totalPoints / totalTeams).toFixed(1) : 0;
 
+  // Compact stat tile
+  function StatCard({ label, value, sub, tooltip }) {
+    return (
+      <div title={tooltip || undefined} style={{
+        border: "1px solid #2a2a2a",
+        borderRadius: 12,
+        padding: 12,
+        background: "#141414",
+        minWidth: 140
+      }}>
+        <div style={{ fontSize: 12, opacity: 0.7 }}>{label}</div>
+        <div style={{ fontSize: 22, fontWeight: 700, marginTop: 2 }}>{value}</div>
+        {sub ? <div style={{ fontSize: 12, opacity: 0.7, marginTop: 2 }}>{sub}</div> : null}
+      </div>
+    );
+  }
+
+  function SmallBarList({ title, items, maxValue, valueFmt = (v)=>String(v), colorFor }) {
+    const max = maxValue || Math.max(1, ...items.map(i => i.value || 0));
+    return (
+      <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 12, background: "#151515" }}>
+        <div style={{ fontWeight: 700, marginBottom: 8 }}>{title}</div>
+        <div style={{ display: 'grid', gap: 8 }}>
+          {items.map((it, idx) => (
+            <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div style={{ width: 10, height: 10, borderRadius: 3, background: colorFor?.(it) || '#444' }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ fontSize: 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.label}</div>
+                  <div style={{ fontSize: 12, opacity: 0.7, marginLeft: 'auto' }}>{valueFmt(it.value)}</div>
+                </div>
+                <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
+                  <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, (it.value || 0) / max * 100)).toFixed(1)}%`, background: colorFor?.(it) || '#555' }} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const stats = useMemo(() => {
+    const now = Date.now();
+    const racesCompleted = (Array.isArray(races) ? races : []).filter(r => {
+      const d = new Date(`${r.date}${r.time ? 'T' + r.time : 'T00:00:00Z'}`);
+      return !isNaN(d.getTime()) && d.getTime() <= now;
+    }).length;
+    const pts = standings.map(t => Number(t.points) || 0);
+    const n = pts.length || 1;
+    const total = pts.reduce((a,b)=>a+b,0);
+    const mean = total / n;
+    const variance = n > 0 ? pts.reduce((s,x)=>s + Math.pow(x - mean, 2), 0) / n : 0;
+    const std = Math.sqrt(variance);
+    const cv = mean > 0 ? std / mean : 0;
+    const shares = total > 0 ? pts.map(p => p/total) : pts.map(()=>0);
+    const hhi = shares.reduce((s,x)=>s + x*x, 0);
+    const normHHI = n > 1 ? (hhi - 1/n) / (1 - 1/n) : 1; // 0=perfect parity, 1=monopoly
+    const parity = 1 - Math.max(0, Math.min(1, normHHI));
+
+    const sorted = [...standings].sort((a,b) => (b.points||0) - (a.points||0));
+    const top1 = sorted[0];
+    const top2 = sorted[1];
+    const top3 = sorted[2];
+    const sTop1 = top1 ? (top1.points || 0) / (total || 1) : 0;
+    const sTop2 = (top1?.points||0 + (top2?.points||0)) / (total || 1);
+    const sTop3 = (top1?.points||0 + (top2?.points||0) + (top3?.points||0)) / (total || 1);
+    const p1p2Gap = (top1?.points || 0) - (top2?.points || 0);
+    const p2p3Gap = (top2?.points || 0) - (top3?.points || 0);
+
+    const totalWins = standings.reduce((s,t)=> s + (t.wins||0), 0);
+    const topWinsShare = totalWins > 0 ? (top1?.wins || 0) / totalWins : 0;
+
+    const ppr = racesCompleted > 0 ? sorted.map(t => ({ team: t, value: (t.points || 0) / racesCompleted })) : sorted.map(t => ({ team: t, value: 0 }));
+    const pprTop5 = ppr.slice(0,5);
+
+    const winsList = [...standings].sort((a,b)=> (b.wins||0) - (a.wins||0)).map(t => ({ team: t, value: t.wins || 0 }));
+
+    return {
+      racesCompleted,
+      totalPoints: total,
+      meanPoints: mean,
+      stdPoints: std,
+      cv,
+      parity,
+      hhi,
+      sTop1,
+      sTop2,
+      sTop3,
+      p1p2Gap,
+      p2p3Gap,
+      top1,
+      top2,
+      top3,
+      totalWins,
+      topWinsShare,
+      pprTop5,
+      winsList,
+    };
+  }, [standings, races]);
+
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
   if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
 
@@ -229,9 +330,79 @@ export default function F1() {
             )}
           </Panel>
         ) : (
-          <Panel title="Today's Summary Stats">
-            <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-              <div>placeholder</div>
+          <Panel title="This Season's Constructor Championship Summary">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12 }}>
+              <StatCard label="Races completed" value={stats.racesCompleted} sub={`of ${races.length}`} />
+              <StatCard label="Points Spread Index" value={stats.cv ? stats.cv.toFixed(2) : '0.00'} sub="StdDev / Mean" tooltip="Coefficient of Variation of team points. Higher = more spread; lower = more even field." />
+              <StatCard label="Championship Gap (Pts)" value={`${stats.p1p2Gap} pts`} sub={`${stats.top1?.name || ''} vs ${stats.top2?.name || ''}`} />
+
+              {/* Field Distribution: combined Top1/Top2/Top3 shares */}
+              <div style={{ gridColumn: '1 / -1', border: '1px solid #2a2a2a', borderRadius: 12, padding: 12, background: '#141414' }}>
+                <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>Field Distribution: Top 1 / Top 2 / Top 3 (%)</div>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ minWidth: 56 }}>Top 1</strong>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <div style={{ fontSize: 13 }}>{stats.top1?.name || '—'}</div>
+                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop1 * 100)}%</div>
+                      </div>
+                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
+                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop1*100)).toFixed(1)}%`, background: `#${matchTeamMeta(stats.top1 || {}, teamsMeta)?.team_colour || '666'}` }} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ minWidth: 56 }}>Top 2</strong>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <div style={{ fontSize: 13 }}>{[stats.top1?.name, stats.top2?.name].filter(Boolean).join(' + ') || '—'}</div>
+                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop2 * 100)}%</div>
+                      </div>
+                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
+                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop2*100)).toFixed(1)}%`, background: '#5a87fa' }} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <strong style={{ minWidth: 56 }}>Top 3</strong>
+                    <div style={{ flex: 1 }}>
+                      <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <div style={{ fontSize: 13 }}>{[stats.top1?.name, stats.top2?.name, stats.top3?.name].filter(Boolean).join(', ') || '—'}</div>
+                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop3 * 100)}%</div>
+                      </div>
+                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
+                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop3*100)).toFixed(1)}%`, background: '#9b59b6' }} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+              <SmallBarList
+                title="Points per race — Top 5"
+                items={stats.pprTop5.map(({ team, value }) => ({
+                  label: team.name,
+                  value,
+                  meta: matchTeamMeta(team, teamsMeta)
+                }))}
+                valueFmt={(v)=>v.toFixed(2)}
+                colorFor={(it)=> `#${it.meta?.team_colour || '666'}`}
+              />
+              <SmallBarList
+                title="Wins by team"
+                items={stats.winsList.map(({ team, value }) => ({
+                  label: `${team.name}`,
+                  value,
+                  meta: matchTeamMeta(team, teamsMeta)
+                }))}
+                valueFmt={(v)=>`${v}`}
+                colorFor={(it)=> `#${it.meta?.team_colour || '666'}`}
+              />
             </div>
           </Panel>
         )}

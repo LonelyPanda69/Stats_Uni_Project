@@ -18,6 +18,7 @@ import NBA from "./pages/nba.jsx";
 import NBATeam from "./pages/NBATeam.jsx";
 import F1Teams from "./pages/F1Teams.jsx";
 import IndividualF1Teams from "./pages/F1IndividualTeams.jsx";
+import F1Driver from "./pages/F1Driver.jsx";
 import NflStats from "./pages/NflStats.jsx";
 import "./App.css";
 
@@ -57,6 +58,7 @@ export default function App() {
           <Route path="/nba/:id" element={<NBATeam />} />
           <Route path="/f1" element={<F1Teams />} />
           <Route path="/f1/team/:id" element={<IndividualF1Teams />} />
+          <Route path="/f1/driver/:number" element={<F1Driver />} />
           <Route
             path="/pick-team"
             element={
