@@ -474,6 +474,94 @@ export default function NFLTeams() {
       alive = false;
     };
   }, []);
+  function StatCard({ label, value, suffix = "" }) {
+    return (
+      <div
+        style={{
+          border: "1px solid #222",
+          borderRadius: 10,
+          padding: 12,
+          background: "#0b1220",
+        }}
+      >
+        <div style={{ fontSize: 12, opacity: 0.75 }}>{label}</div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>
+          {value == null ? "—" : `${value}${suffix}`}
+        </div>
+      </div>
+    );
+  }
+
+  function MiniTable({ title, rows, valueKey, suffix = "" }) {
+    return (
+      <section
+        style={{
+          border: "1px solid #222",
+          borderRadius: 10,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            background: "#0f172a",
+            padding: "10px 12px",
+            fontWeight: 700,
+          }}
+        >
+          {title}
+        </div>
+        <div>
+          {rows.map((t, i) => (
+            <div
+              key={`${title}-${t.id}`}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "28px 1fr auto",
+                gap: 10,
+                alignItems: "center",
+                padding: "8px 12px",
+                borderTop: "1px solid #111",
+              }}
+            >
+              <div
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 6,
+                  background: "#222",
+                  display: "grid",
+                  placeItems: "center",
+                  fontSize: 12,
+                }}
+              >
+                {i + 1}
+              </div>
+              <Link
+                to={`/nfl/team/${t.id}`}
+                style={{ color: "inherit", textDecoration: "none" }}
+              >
+                <strong style={{ fontSize: 14 }}>Team {t.id}</strong>
+              </Link>
+              <div style={{ fontVariantNumeric: "tabular-nums" }}>
+                {t[valueKey] == null ? "—" : `${t[valueKey]}${suffix}`}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  // inside your page component
+  const [league, setLeague] = useState(null);
+  useEffect(() => {
+    (async () => {
+      const r = await fetch(
+        `/api/nfl/league-stats?year=${new Date().getFullYear()}`
+      );
+      if (r.ok) setLeague(await r.json());
+    })();
+  }, []);
 
   // --- Load "Recent" week’s games
   useEffect(() => {
@@ -692,13 +780,80 @@ export default function NFLTeams() {
           ) : (
             <Panel title="Today's Summary Stats">
               <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-                <div>
-                  🏈 Teams Loaded: <strong>{teams.length}</strong>
-                </div>
-                <div style={{ opacity: 0.7, fontSize: 13, marginTop: 8 }}>
-                  Swap this for real game/league stats once your NFL endpoints
-                  are ready.
-                </div>
+                {!league ? (
+                  <div style={{ opacity: 0.7 }}>Loading league snapshot…</div>
+                ) : (
+                  <>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "repeat(5,minmax(0,1fr))",
+                        gap: 12,
+                        marginBottom: 12,
+                      }}
+                    >
+                      <StatCard
+                        label="League PPG"
+                        value={league.averages.pointsPerGame}
+                      />
+                      <StatCard
+                        label="League Yards/G"
+                        value={league.averages.yardsPerGame}
+                      />
+                      <StatCard
+                        label="3rd Down %"
+                        value={league.averages.thirdDownConvPct}
+                        suffix="%"
+                      />
+                      <StatCard
+                        label="Red Zone TD %"
+                        value={league.averages.redzoneTouchdownPct}
+                        suffix="%"
+                      />
+                      <StatCard
+                        label="TO Differential"
+                        value={league.averages.turnoverDifferential}
+                      />
+                    </div>
+
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: 12,
+                      }}
+                    >
+                      <MiniTable
+                        title="Top Offense (PPG)"
+                        rows={league.top.offense_ppg}
+                        valueKey="pointsPerGame"
+                      />
+                      <MiniTable
+                        title="Best 3rd-Down %"
+                        rows={league.top.third_down_pct}
+                        valueKey="thirdDownConvPct"
+                        suffix="%"
+                      />
+                      <MiniTable
+                        title="Best Red-Zone TD %"
+                        rows={league.top.redzone_td_pct}
+                        valueKey="redzoneTouchdownPct"
+                        suffix="%"
+                      />
+                      <MiniTable
+                        title="Turnover Diff (Best)"
+                        rows={league.top.turnover_diff_best}
+                        valueKey="turnoverDifferential"
+                      />
+                      {/* optional: worst list */}
+                      <MiniTable
+                        title="Turnover Diff (Worst)"
+                        rows={league.top.turnover_diff_worst}
+                        valueKey="turnoverDifferential"
+                      />
+                    </div>
+                  </>
+                )}
               </div>
             </Panel>
           )}

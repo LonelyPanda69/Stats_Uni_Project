@@ -8,7 +8,7 @@ import nflRoute from "./routes/rapidnfl.js";
 import nbaRouter from "./routes/nba.js";
 import f1Router from "./routes/f1.js";
 import newsRouter from "./routes/news.js";
-
+import nflLeague from "./routes/nfl-league.js";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -18,6 +18,8 @@ app.use(express.json());
 
 // nfl route
 app.use("/api/nfl", nflRoute);
+
+app.use("/api/nfl", nflLeague);
 
 // Squiggle API route for afl
 app.use("/api/squiggle", squiggleRoute);
