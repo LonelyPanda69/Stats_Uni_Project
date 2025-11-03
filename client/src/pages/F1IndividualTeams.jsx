@@ -207,12 +207,14 @@ export default function IndividualF1Teams() {
           
           <div className="grid md:grid-cols-2 gap-6">
             {drivers.map((driver) => (
-              <div
+              <Link
+                to={`/f1/driver/${driver.number}`}
+                state={{ fromTeamId: id }}
                 key={driver.number}
                 className="relative group border border-neutral-800 rounded-xl p-4 bg-neutral-900/40 transition-all hover:shadow-lg hover:-translate-y-0.5 cursor-pointer focus-within:ring-2 focus-within:ring-blue-500"
                 tabIndex={0}
-                role="button"
                 aria-label={`Open ${driver.full_name} details`}
+                style={{ textDecoration: 'none', color: 'inherit' }}
               >
                 <div className="absolute inset-x-0 top-0 h-1" style={{ backgroundColor: `#${team.team_colour || '666666'}` }} />
                 <div className="flex items-center gap-4">
@@ -247,7 +249,7 @@ export default function IndividualF1Teams() {
                     </div>
                   </div>
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
 
