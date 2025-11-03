@@ -40,6 +40,7 @@ export default function F1() {
   const [tab, setTab] = useState("home");
   const [standings, setStandings] = useState([]);
   const [teamsMeta, setTeamsMeta] = useState([]);
+  const [races, setRaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
@@ -48,18 +49,22 @@ export default function F1() {
     (async () => {
       try {
         setLoading(true);
-        const [rStand, rMeta] = await Promise.all([
+        const [rStand, rMeta, rRaces] = await Promise.all([
           fetch(`/api/f1/constructor-standings?season=current`),
           fetch(`/api/f1/teams`),
+          fetch(`/api/f1/races?season=current`),
         ]);
         if (!rStand.ok) throw new Error(`standings HTTP ${rStand.status}`);
         if (!rMeta.ok) throw new Error(`teams HTTP ${rMeta.status}`);
-        const [jsonStand, jsonMeta] = await Promise.all([rStand.json(), rMeta.json()]);
+        if (!rRaces.ok) throw new Error(`races HTTP ${rRaces.status}`);
+        const [jsonStand, jsonMeta, jsonRaces] = await Promise.all([rStand.json(), rMeta.json(), rRaces.json()]);
         if (!alive) return;
         const arr = Array.isArray(jsonStand.standings) ? jsonStand.standings : [];
         const metaTeams = Array.isArray(jsonMeta?.teams) ? jsonMeta.teams : [];
+        const raceList = Array.isArray(jsonRaces?.races) ? jsonRaces.races : [];
         setStandings(arr.sort((a, b) => a.position - b.position));
         setTeamsMeta(metaTeams);
+        setRaces(raceList);
       } catch (e) {
         if (alive) setErr(e.message || "Failed to load constructor standings");
       } finally {
@@ -94,8 +99,8 @@ export default function F1() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
-        <Panel title="Recent">
-          <div style={{ opacity: 0.7 }}>No sessions today.</div>
+        <Panel>
+          <RecentRaces races={races} />
         </Panel>
 
         {tab === "home" ? (
@@ -121,6 +126,81 @@ export default function F1() {
           </div>
         </Panel>
       </div>
+    </div>
+  );
+}
+
+function RecentRaces({ races }) {
+  if (!Array.isArray(races) || races.length === 0) {
+    return <div style={{ opacity: 0.7 }}>No races found for this season.</div>;
+  }
+
+  const now = new Date();
+  const withDate = races
+    .map((r) => ({
+      ...r,
+      start: new Date(`${r.date}${r.time ? 'T' + r.time : 'T00:00:00Z'}`),
+    }))
+    .sort((a, b) => a.start - b.start);
+
+  const past = withDate.filter((r) => r.start <= now);
+  const upcoming = withDate.filter((r) => r.start > now);
+  const lastFive = past.slice(-5).reverse(); 
+  const nextOne = upcoming[0];
+
+  return (
+    <div>
+      {/* Next Races */}
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Next Race</div>
+      {nextOne ? (
+        <div style={{ marginBottom: 12 }}>
+          <RaceItem r={nextOne} />
+        </div>
+      ) : (
+        <div style={{ opacity: 0.7, marginBottom: 12 }}>—</div>
+      )}
+
+      {/* Recent Races */}
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Recent Races</div>
+      {lastFive.length === 0 ? (
+        <div style={{ opacity: 0.7 }}>—</div>
+      ) : (
+        <div style={{ display: 'grid', gap: 12 }}>
+          {lastFive.map((r) => (
+            <RaceItem key={`${r.round}-${r.date}`} r={r} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RaceItem({ r }) {
+  const dateStr = new Date(`${r.date}${r.time ? 'T' + r.time : ''}`).toLocaleString(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+  return (
+    <div
+      style={{
+        border: "1px solid #2a2a2a",
+        borderRadius: 10,
+        padding: 10,
+        background: "#141414",
+        transition: "background 120ms ease",
+      }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "#1b1b1b")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "#141414")}
+    >
+      <div style={{ fontWeight: 600 }}>{r.raceName}</div>
+      <div style={{ fontSize: 13, opacity: 0.8 }}>
+        {r.circuit?.name} · {r.circuit?.locality}, {r.circuit?.country}
+      </div>
+      <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>{dateStr}</div>
+      {r.url && (
+        <a href={r.url} target="_blank" rel="noreferrer noopener" style={{ fontSize: 12, color: "#8ab4f8" }}>
+          Wikipedia
+        </a>
+      )}
     </div>
   );
 }
