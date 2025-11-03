@@ -23,56 +23,129 @@ function LadderRow({ idx, team }) {
         <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
                       display: "grid", placeItems: "center", fontSize: 12 }}>{idx}</div>
         <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${team.team_colour || "444"}` }} />
-        <div style={{ minWidth: 0 }}>
+        <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
           <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {team.name}
           </strong>
-          <div style={{ fontSize: 12, opacity: 0.7 }}>{team.drivers?.map(d => d.acronym).join(", ")}</div>
+          <div style={{ fontSize: 12, opacity: 0.7 }}>
+            {team.drivers?.map(d => d.acronym).join(", ")}
+          </div>
         </div>
       </div>
     </Link>
   );
 }
 
+function formatRelTime(ts) {
+  if (!ts) return "";
+  const d = new Date(ts);
+  if (isNaN(d.getTime())) return "";
+  const diff = (Date.now() - d.getTime()) / 1000;
+  if (diff < 60) return "just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return d.toLocaleDateString();
+}
+
+function F1NewsCard({ item }) {
+  return (
+    <a
+      href={item.url}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        display: "block",
+        padding: 12,
+        border: "1px solid #222",
+        borderRadius: 10,
+        background: "#111",
+        textDecoration: "none",
+        color: "inherit",
+        marginBottom: 12,
+      }}
+    >
+      {item.image && (
+        <img
+          src={item.image}
+          alt=""
+          style={{
+            width: "100%",
+            height: "auto",
+            display: "block",
+            borderRadius: 8,
+            marginBottom: 8,
+          }}
+        />
+      )}
+
+      <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6 }}>
+        {item.ts && (
+          <span style={{ fontSize: 11, opacity: 0.6, marginLeft: "auto" }}>
+            {formatRelTime(item.ts)}
+          </span>
+        )}
+      </div>
+
+      <strong
+        style={{ display: "block", fontSize: 15, lineHeight: 1.35 }}
+        title={item.title}
+      >
+        {item.title}
+      </strong>
+
+      {item.description && (
+        <p
+          style={{
+            margin: "6px 0 0 0",
+            fontSize: 13,
+            opacity: 0.8,
+            lineHeight: 1.45,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {item.description}
+        </p>
+      )}
+    </a>
+  );
+}
+
 export default function F1() {
   const [tab, setTab] = useState("home");
-  const [teams, setTeams] = useState([]);
+  const [standings, setStandings] = useState([]);
+  const [teamsMeta, setTeamsMeta] = useState([]);
+  const [races, setRaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+  const [news, setNews] = useState([]);
+  const [newsLoading, setNewsLoading] = useState(true);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setLoading(true);
-        const r = await fetch("https://api.openf1.org/v1/drivers?session_key=latest");
-        if (!r.ok) throw new Error(`drivers HTTP ${r.status}`);
-        const drivers = await r.json();
-        const teamMap = new Map();
-        for (const d of drivers) {
-          if (!d.team_name) continue;
-          if (!teamMap.has(d.team_name)) {
-            teamMap.set(d.team_name, {
-              id: d.team_name.toLowerCase().replace(/\s+/g, "_"),
-              name: d.team_name,
-              team_colour: d.team_colour,
-              drivers: [],
-            });
-          }
-          teamMap.get(d.team_name).drivers.push({
-            number: d.driver_number,
-            name: d.full_name,
-            acronym: d.name_acronym,
-          });
-        }
-
-        let arr = Array.from(teamMap.values());
-        arr = arr.sort(() => Math.random() - 0.5);
-
+        const [rStand, rMeta, rRaces] = await Promise.all([
+          fetch(`/api/f1/constructor-standings?season=current`),
+          fetch(`/api/f1/teams`),
+          fetch(`/api/f1/races?season=current`),
+        ]);
+        if (!rStand.ok) throw new Error(`standings HTTP ${rStand.status}`);
+        if (!rMeta.ok) throw new Error(`teams HTTP ${rMeta.status}`);
+        if (!rRaces.ok) throw new Error(`races HTTP ${rRaces.status}`);
+        const [jsonStand, jsonMeta, jsonRaces] = await Promise.all([rStand.json(), rMeta.json(), rRaces.json()]);
         if (!alive) return;
-        setTeams(arr);
+        const arr = Array.isArray(jsonStand.standings) ? jsonStand.standings : [];
+        const metaTeams = Array.isArray(jsonMeta?.teams) ? jsonMeta.teams : [];
+        const raceList = Array.isArray(jsonRaces?.races) ? jsonRaces.races : [];
+        setStandings(arr.sort((a, b) => a.position - b.position));
+        setTeamsMeta(metaTeams);
+        setRaces(raceList);
       } catch (e) {
-        if (alive) setErr(e.message || "Failed to load F1 teams");
+        if (alive) setErr(e.message || "Failed to load constructor standings");
       } finally {
         if (alive) setLoading(false);
       }
@@ -80,9 +153,39 @@ export default function F1() {
     return () => { alive = false; };
   }, []);
 
-  const totalTeams = teams.length;
-  const totalDrivers = useMemo(() => teams.reduce((s, t) => s + (t.drivers?.length || 0), 0), [teams]);
-  const avgDrivers = totalTeams ? (totalDrivers / totalTeams).toFixed(1) : 0;
+  // F1-only news from backend RapidAPI proxy
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setNewsLoading(true);
+        const res = await fetch(`/api/news/f1`);
+        if (!res.ok) throw new Error(`f1 news HTTP ${res.status}`);
+        const data = await res.json();
+        if (!alive) return;
+        const articles = Array.isArray(data?.articles) ? data.articles : [];
+        // Map to compact card structure similar to NFL
+        const mapped = articles.map((a) => ({
+          title: a.title || "",
+          url: a.url || a.link || "#",
+          image: a.image || a.urlToImage || "",
+          description: a.description || "",
+          src: typeof a.source === 'string' ? a.source : (a.source?.name || 'F1'),
+          ts: a.publishedAt || a.published || null,
+        }));
+        setNews(mapped.slice(0, 10));
+      } catch (e) {
+        console.error('F1 news load error:', e);
+      } finally {
+        if (alive) setNewsLoading(false);
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
+  const totalTeams = standings.length;
+  const totalPoints = useMemo(() => standings.reduce((s, t) => s + (t.points || 0), 0), [standings]);
+  const avgPoints = totalTeams ? (totalPoints / totalTeams).toFixed(1) : 0;
 
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
   if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
@@ -105,35 +208,203 @@ export default function F1() {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
-        <Panel title="Recent">
-          <div style={{ opacity: 0.7 }}>No sessions today.</div>
+        <Panel>
+          <RecentRaces races={races} />
         </Panel>
 
         {tab === "home" ? (
           <Panel title="F1 News & Highlights">
-            <div style={{ height: 220, display: "grid", placeItems: "center",
-                          border: "1px dashed #333", borderRadius: 10, color: "#999" }}>
-              🪧 Placeholder — upcoming API-based advertisements here
-            </div>
+            {newsLoading ? (
+              <div style={{ padding: 20, textAlign: "center", opacity: 0.7 }}>Loading F1 news…</div>
+            ) : news.length === 0 ? (
+              <div style={{ height: 220, display: "grid", placeItems: "center", border: "1px dashed #333", borderRadius: 10, color: "#999" }}>
+                No F1 news available at the moment
+              </div>
+            ) : (
+              <div style={{ paddingRight: 4 }}>
+                {news.map((item, idx) => (
+                  <F1NewsCard key={idx} item={item} />
+                ))}
+              </div>
+            )}
           </Panel>
         ) : (
           <Panel title="Today's Summary Stats">
             <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-              <div>🏁 Total Teams: <strong>{totalTeams}</strong></div>
-              <div>👥 Total Drivers (latest session): <strong>{totalDrivers}</strong></div>
-              <div>📊 Avg Drivers per Team: <strong>{avgDrivers}</strong></div>
+              <div>placeholder</div>
             </div>
           </Panel>
         )}
 
         <Panel title="Leaderboard">
           <div style={{ paddingRight: 4 }}>
-            {teams.map((t, i) => (
-              <LadderRow key={t.id} idx={i + 1} team={t} />
+            {standings.map((t) => (
+              <ConstructorRow key={t.constructorId} team={t} meta={matchTeamMeta(t, teamsMeta)} />
             ))}
           </div>
         </Panel>
       </div>
     </div>
   );
+}
+
+function RecentRaces({ races }) {
+  if (!Array.isArray(races) || races.length === 0) {
+    return <div style={{ opacity: 0.7 }}>No races found for this season.</div>;
+  }
+
+  const now = new Date();
+  const withDate = races
+    .map((r) => ({
+      ...r,
+      start: new Date(`${r.date}${r.time ? 'T' + r.time : 'T00:00:00Z'}`),
+    }))
+    .sort((a, b) => a.start - b.start);
+
+  const past = withDate.filter((r) => r.start <= now);
+  const upcoming = withDate.filter((r) => r.start > now);
+  const lastFive = past.slice(-5).reverse(); 
+  const nextOne = upcoming[0];
+
+  return (
+    <div>
+      {/* Next Races */}
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Next Race</div>
+      {nextOne ? (
+        <div style={{ marginBottom: 12 }}>
+          <RaceItem r={nextOne} />
+        </div>
+      ) : (
+        <div style={{ opacity: 0.7, marginBottom: 12 }}>—</div>
+      )}
+
+      {/* Recent Races */}
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Recent Races</div>
+      {lastFive.length === 0 ? (
+        <div style={{ opacity: 0.7 }}>—</div>
+      ) : (
+        <div style={{ display: 'grid', gap: 12 }}>
+          {lastFive.map((r) => (
+            <RaceItem key={`${r.round}-${r.date}`} r={r} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RaceItem({ r }) {
+  const dateStr = new Date(`${r.date}${r.time ? 'T' + r.time : ''}`).toLocaleString(undefined, {
+    year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+  });
+  return (
+    <div
+      style={{
+        border: "1px solid #2a2a2a",
+        borderRadius: 10,
+        padding: 10,
+        background: "#141414",
+        transition: "background 120ms ease",
+      }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "#1b1b1b")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "#141414")}
+    >
+      <div style={{ fontWeight: 600 }}>{r.raceName}</div>
+      <div style={{ fontSize: 13, opacity: 0.8 }}>
+        {r.circuit?.name} · {r.circuit?.locality}, {r.circuit?.country}
+      </div>
+      <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>{dateStr}</div>
+      {r.url && (
+        <a href={r.url} target="_blank" rel="noreferrer noopener" style={{ fontSize: 12, color: "#8ab4f8" }}>
+          Wikipedia
+        </a>
+      )}
+    </div>
+  );
+}
+
+function ConstructorRow({ team, meta }) {
+  const RowInner = (
+    <div
+      style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderBottom: "1px solid #222",
+               transition: "background 120ms ease" }}
+      onMouseEnter={(e) => (e.currentTarget.style.background = "#1b1b1b")}
+      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+    >
+      <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
+                    display: "grid", placeItems: "center", fontSize: 12 }}>{team.position}</div>
+      <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${meta?.team_colour || "2a2a2a"}` }} />
+      <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
+        <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {team.name}
+        </strong>
+        <div style={{ fontSize: 12, opacity: 0.7 }}>Points: {team.points} · Wins: {team.wins}</div>
+      </div>
+    </div>
+  );
+
+  return meta?.id ? (
+    <Link to={`/f1/team/${meta.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+      {RowInner}
+    </Link>
+  ) : RowInner;
+}
+
+function matchTeamMeta(standing, teams) {
+  if (!standing || !Array.isArray(teams)) return null;
+  const id = String(standing.constructorId || "").toLowerCase();
+  const name = String(standing.name || "").toLowerCase();
+
+  const keywords = {
+    mercedes: ["mercedes"],
+    red_bull: ["red bull"],
+    ferrari: ["ferrari"],
+    mclaren: ["mclaren"],
+    aston_martin: ["aston martin"],
+    alpine: ["alpine"],
+    rb: [
+      "racing bulls",
+      "rb f1",
+      "rb f1 team",
+      "visa cash app rb",
+      "vcarb",
+      "rb",
+    ],
+    williams: ["williams"],
+    // fix sauber to stake / kick
+    sauber: ["sauber", "stake", "kick sauber", "kick"],
+    haas: ["haas"],
+  };
+
+  const pats = keywords[id] || [name];
+
+  const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const hay = teams.map((t) => ({ ...t, _n: norm(t.name || "") }));
+
+  if (id) {
+    const byId = teams.find((t) => {
+      const tid = String(t.id || "").toLowerCase();
+      if (id === "rb") {
+        if (tid.includes("red_bull")) return false;
+        return tid.startsWith("rb") || tid.includes("racing_bulls") || tid.includes("rb_f1");
+      }
+      return tid === id || tid.includes(id);
+    });
+    if (byId) return byId;
+  }
+
+  for (const k of pats) {
+    const kn = norm(k);
+    const hit = hay.find((t) => {
+      if (id === "rb" && t._n.includes("red bull")) return false;
+      return t._n.includes(kn) || kn.includes(t._n);
+    });
+    if (hit) return hit;
+  }
+
+  const nn = norm(name);
+  const byName = hay.find((t) => t._n.includes(nn) || nn.includes(t._n));
+  if (byName) return byName;
+
+  return null;
 }
