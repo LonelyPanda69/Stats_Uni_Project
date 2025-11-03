@@ -2,14 +2,18 @@ import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { db } from "../lib/firebase.js";
 import { doc, getDoc } from "firebase/firestore";
-import { getAflLastResult, getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
+import {
+  getAflLastResult,
+  getAflStandings,
+  getUpcomingFixtures,
+} from "../adapters/aflAdapter.js";
 import { Link, useNavigate } from "react-router-dom";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
   const [profile, setProfile] = useState(null);
   const [lastResults, setLastResults] = useState([]);
-  const [team, setTeam] = useState(null)
+  const [team, setTeam] = useState(null);
   const [standings, setStandings] = useState([]);
   const [fixture, setFixture] = useState([]);
   const navigate = useNavigate();
@@ -54,14 +58,15 @@ function HomePage() {
       });
   }, [prefTeamId]);
 
-
   if (!user) return <p>Please Log in for a personalised homepage.</p>;
   if (!profile) return <p>Loading your homepage...</p>;
 
   return (
     <div className="flex flex-col md:flex-row gap-6">
       <div className="flex-1">
-        <h1 className="text-2xl font-bold mb-4">Welcome, {user.displayName || user.email}</h1>   
+        <h1 className="text-2xl font-bold mb-4">
+          Welcome, {user.displayName || user.email}
+        </h1>
 
         {/* Favourite Team Info */}
         <p className="flex items-center gap-3 justify-center mb-4">
@@ -86,7 +91,8 @@ function HomePage() {
                   className="bg-gray-500 rounded shadow p-4 flex flex-col items-start"
                 >
                   <span className="text-lg font-semibold">
-                    Round {g.round}, Played on: {new Date(g.date).toLocaleDateString()}
+                    Round {g.round}, Played on:{" "}
+                    {new Date(g.date).toLocaleDateString()}
                   </span>
                   <span className="text-gray-700">Score: {g.score}</span>
                   <span
@@ -94,8 +100,8 @@ function HomePage() {
                       g.outcome === "Win"
                         ? "text-green-600 font-bold"
                         : g.outcome === "Loss"
-                          ? "text-red-600 font-bold"
-                          : "text-yellow-600 font-bold"
+                        ? "text-red-600 font-bold"
+                        : "text-yellow-600 font-bold"
                     }
                   >
                     {g.outcome}
@@ -120,9 +126,7 @@ function HomePage() {
                   <span className="text-lg font-semibold">
                     Round {g.round}, - {new Date(g.date).toLocaleDateString()}
                   </span>
-                  <span className="text-gray-600">
-                    vs {g.opponent}
-                  </span>
+                  <span className="text-gray-600">vs {g.opponent}</span>
                   <span className="text-gray-500 text-sm">
                     Venue: {g.venue}
                   </span>
@@ -135,22 +139,27 @@ function HomePage() {
         </div>
         <div className="pt-5">
           <Link to={`/${prefSport}/team/${prefTeamId}`}>
-            <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Explore more {prefTeamName} stats here!</button>
+            <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
+              Explore more {prefTeamName} stats here!
+            </button>
           </Link>
         </div>
       </div>
       {/* Ladder */}
       <aside className="w-full md:w-72 bg-gray-100 dark:bg-gray-800 rounded-lg shadow p-4 h-fit md:sticky md:top-6">
-        <h2 className="text-xl font-bold mb-3 text-center">{prefSport} Ladder</h2>
+        <h2 className="text-xl font-bold mb-3 text-center">
+          {prefSport} Ladder
+        </h2>
         {standings.length > 0 ? (
           <ul className="divide-y divide-gray-300 dark:divide-gray-700">
             {standings.map((t, i) => (
               <li
                 key={i}
-                className={`flex justify-evenly py-1 px-2 rounded ${t.team === prefTeamName
+                className={`flex justify-evenly py-1 px-2 rounded ${
+                  t.team === prefTeamName
                     ? "border border-white font-semibold"
                     : ""
-                  }`}
+                }`}
               >
                 <span>{t.rank}.</span>
                 <span className="truncate w-24 text-right">{t.team}</span>
