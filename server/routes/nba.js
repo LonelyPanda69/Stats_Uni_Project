@@ -92,35 +92,47 @@ router.get("/teams/:id", async (req, res) => {
   }
 });
 
-// GAMES 
+// GAMES  --------------------------------------------
 router.get("/games", async (req, res) => {
-  const { season, date, team, live, h2h, league = "standard" } = req.query;
-  
-  // Games by date is valid
+  const { season, league = "standard", onlyFinal } = req.query;
 
-  const key = `nba_games_${league}_${season || "any"}_${date || "na"}_${team || "any"}_${live || "no"}_${h2h || "no"}`;
-  
+  const key = `nba_games_${season}_${league}_${onlyFinal ? "final" : "all"}`;
+
   try {
-    console.log(`[NBA] Fetching games with params:`, { league, season, date, team, live, h2h });
-    
     const data = await cacheGetOrSet(key, async () => {
-      const resp = await api.get("/games", { params: { league, season, date, team, live, h2h } });
-      console.log(`[NBA] Games API response status:`, resp.status);
-      console.log(`[NBA] Games found:`, resp.data?.response?.length || 0);
-      return resp.data; 
+      let all = [];
+      let page = 1;
+      let hasMore = true;
+
+      while (hasMore) {
+        const resp = await api.get("/games", {
+          params: { league, season, page },
+        });
+        const chunk = resp.data?.response || [];
+        all.push(...chunk);
+        hasMore = chunk.length === 100 && page < 5;
+        page++;
+      }
+
+      if (String(onlyFinal).toLowerCase() === "true") {
+        all = all.filter((g) => {
+          const status = `${g.status?.long || ""} ${g.status?.short || ""}`.toLowerCase();
+          return /final|finished|ft/.test(status);
+        });
+      }
+
+      return { response: all };
     });
-    
+
     res.json(data);
   } catch (e) {
-    console.error("NBA /games error:", e?.response?.status, e?.response?.data || e.message);
-    res.status(e.response?.status || 500).json({ 
-      error: "Failed to fetch NBA games",
-      details: e?.response?.data?.message || e.message 
-    });
+    console.error("NBA /games error:", e?.message);
+    res.status(500).json({ error: "Failed to fetch NBA games" });
   }
 });
 
-// STANDINGS
+
+// leaderboard
 router.get("/standings", async (req, res) => {
   const { season, conference, division, league = "standard", team } = req.query;
   if (!season) return res.status(400).json({ error: "season (YYYY) is required" });
