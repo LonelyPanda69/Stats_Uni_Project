@@ -4,7 +4,7 @@
 
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 
 function SectionTitle({ children }) {
   return <h2 className="text-lg font-bold mb-2">{children}</h2>;
@@ -58,6 +58,32 @@ export default function Landing() {
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // --- NEW: keep logo width ≤ header text width
+  const titleRef = useRef(null);
+  const [logoMaxPx, setLogoMaxPx] = useState(0);
+
+  useEffect(() => {
+    function update() {
+      if (titleRef.current) {
+        setLogoMaxPx(titleRef.current.offsetWidth || 0);
+      }
+    }
+    update();
+
+    // Track changes to the title width
+    let ro;
+    if ("ResizeObserver" in window && titleRef.current) {
+      ro = new ResizeObserver(update);
+      ro.observe(titleRef.current);
+    }
+    window.addEventListener("resize", update);
+
+    return () => {
+      window.removeEventListener("resize", update);
+      if (ro && titleRef.current) ro.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
     async function fetchNews() {
       try {
@@ -82,56 +108,71 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen w-full">
-      {" "}
-      {/* removed items-center centering */}
       {/* Full-width header */}
       <header className="w-full pt-6 pb-3">
-        <CardShell className="mx-0">
-          {" "}
-          {/* no px-4/max-w */}
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <div className="text-sm" style={{ color: "var(--muted)" }}>
-                {new Date().toLocaleDateString(undefined, {
-                  weekday: "long",
-                  year: "numeric",
-                  month: "long",
-                  day: "numeric",
-                })}
-              </div>
-              <h1 className="text-2xl font-extrabold">Today in Sports</h1>
-              <p className="text-sm" style={{ color: "var(--muted)" }}>
-                Mixed results on the left · Headlines in the middle · Top
-                performers on the right.
-              </p>
-            </div>
+        <header className="w-full pt-6 pb-3">
+          <CardShell className="mx-0">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              {/* left block: logo + text */}
+              <div className="flex items-start gap-4">
+                <img
+                  src="StatnerdsLogo.png"
+                  alt="StatNerds"
+                  className="block flex-shrink-0"
+                  style={{
+                    width: "auto", // smaller logo (tweak if needed)
+                    maxWidth: "100px",
+                    height: "auto",
+                    objectFit: "contain",
+                  }}
+                />
 
-            <div className="flex items-center gap-2">
-              {user ? (
-                <>
-                  {prefTeam && (
-                    <Link to={`/team/${encodeURIComponent(prefTeam)}`}>
-                      <button>My Teams</button>
+                <div>
+                  <div className="text-sm" style={{ color: "var(--muted)" }}>
+                    {new Date().toLocaleDateString(undefined, {
+                      weekday: "long",
+                      year: "numeric",
+                      month: "long",
+                      day: "numeric",
+                    })}
+                  </div>
+                  <h1 className="text-2xl font-extrabold">Today in Sports</h1>
+                  <p className="text-sm" style={{ color: "var(--muted)" }}>
+                    Mixed results on the left · Headlines in the middle · Top
+                    performers on the right.
+                  </p>
+                </div>
+              </div>
+
+              {/* right block: auth buttons */}
+              <div className="flex items-center gap-2">
+                {user ? (
+                  <>
+                    {prefTeam && (
+                      <Link to={`/team/${encodeURIComponent(prefTeam)}`}>
+                        <button>My Teams</button>
+                      </Link>
+                    )}
+                    <Link to="/HomePage">
+                      <button>Go to Dashboard</button>
                     </Link>
-                  )}
-                  <Link to="/HomePage">
-                    <button>Go to Dashboard</button>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link to="/login">
-                    <button>Sign in</button>
-                  </Link>
-                  <Link to="/signup">
-                    <button>Sign up</button>
-                  </Link>
-                </>
-              )}
+                  </>
+                ) : (
+                  <>
+                    <Link to="/login">
+                      <button>Sign in</button>
+                    </Link>
+                    <Link to="/signup">
+                      <button>Sign up</button>
+                    </Link>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </CardShell>
+          </CardShell>
+        </header>
       </header>
+
       {/* Full-width 12-col grid */}
       <div className="w-full grid grid-cols-12 gap-6">
         {/* Left rail: Recent Results */}
