@@ -2,15 +2,9 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 
-const todayISO = () => {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-};
+/* Small UI atoms */
 
-function Panel({ title, children }) {
+function Panel({ title, children, right }) {
   return (
     <section
       style={{
@@ -20,51 +14,299 @@ function Panel({ title, children }) {
         background: "#151515",
       }}
     >
-      <h3 style={{ marginTop: 0 }}>{title}</h3>
+      <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
+        <h3 style={{ margin: 0, fontSize: 16, letterSpacing: 0.3 }}>{title}</h3>
+        <div style={{ marginLeft: "auto" }}>{right}</div>
+      </div>
       {children}
     </section>
   );
 }
 
-function GameRow({ g }) {
-  const hasScore = g.away.score != null && g.home.score != null;
-  const score = hasScore ? `${g.away.score}–${g.home.score}` : g.status;
+function Tile({ label, value, sub }) {
   return (
-    <Link to={`/nba/${g.home.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+    <div
+      style={{
+        border: "1px solid #262626",
+        background: "#141414",
+        borderRadius: 12,
+        padding: 16,
+        minHeight: 92,
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+      }}
+    >
+      <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{value}</div>
+      {sub && (
+        <div style={{ marginTop: 6, fontSize: 12, opacity: 0.65 }}>{sub}</div>
+      )}
+    </div>
+  );
+}
+
+function ProgressRow({ label, pct, right }) {
+  return (
+    <div style={{ marginBottom: 8 }}>
+      <div style={{ display: "flex", fontSize: 12, marginBottom: 6 }}>
+        <span style={{ opacity: 0.85 }}>{label}</span>
+        <span style={{ marginLeft: "auto", opacity: 0.7 }}>
+          {right ?? `${Math.round(pct)}%`}
+        </span>
+      </div>
+      <div
+        style={{
+          height: 8,
+          background: "#222",
+          borderRadius: 999,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${Math.max(0, Math.min(100, pct))}%`,
+            height: "100%",
+            background: "#3a82f7",
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function BarRow({ name, value, max, right }) {
+  const pct = max ? (value / max) * 100 : 0;
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              fontSize: 13,
+              whiteSpace: "nowrap",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+            }}
+          >
+            {name}
+          </div>
+          <div
+            style={{
+              height: 8,
+              background: "#222",
+              borderRadius: 999,
+              overflow: "hidden",
+              marginTop: 6,
+            }}
+          >
+            <div
+              style={{
+                width: `${Math.max(0, Math.min(100, pct))}%`,
+                height: "100%",
+                background: "#4caf50",
+              }}
+            />
+          </div>
+        </div>
+        <div
+          style={{
+            width: 48,
+            textAlign: "right",
+            fontSize: 12,
+            opacity: 0.75,
+          }}
+        >
+          {right ?? value}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* Game & Ladder cards  */
+
+function GameCard({ g }) {
+  const hasScore = g.away.score != null && g.home.score != null;
+  const isLive =
+    g.status?.toLowerCase().includes("live") ||
+    g.status?.toLowerCase().includes("in progress");
+
+  const awayWon = hasScore && g.away.score > g.home.score;
+  const homeWon = hasScore && g.home.score > g.away.score;
+
+  return (
+    <Link
+      to={`/nba/${g.home.id}`}
+      style={{ textDecoration: "none", color: "inherit" }}
+    >
       <div
         style={{
           border: "1px solid #2a2a2a",
-          borderRadius: 10,
-          padding: 10,
+          borderRadius: 12,
+          padding: 16,
           background: "#141414",
-          display: "flex",
-          alignItems: "center",
-          gap: 8,
           cursor: "pointer",
-          transition: "background 120ms ease",
+          transition: "all 120ms ease",
+          marginBottom: 12,
         }}
-        onMouseEnter={(e) => (e.currentTarget.style.background = "#1b1b1b")}
-        onMouseLeave={(e) => (e.currentTarget.style.background = "#141414")}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.background = "#1b1b1b";
+          e.currentTarget.style.borderColor = "#3a3a3a";
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.background = "#141414";
+          e.currentTarget.style.borderColor = "#2a2a2a";
+        }}
       >
-        <span style={{ fontSize: 12, opacity: 0.7, minWidth: 72 }}>
-          {new Date(g.date).toLocaleDateString()}
-        </span>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          {g.away.logo ? <img src={g.away.logo} alt="" width={18} height={18} /> : null}
-          <span style={{ fontSize: 13 }}>{g.away.code || g.away.name}</span>
-          <span style={{ opacity: 0.6 }}>@</span>
-          {g.home.logo ? <img src={g.home.logo} alt="" width={18} height={18} /> : null}
-          <span style={{ fontSize: 13 }}>{g.home.code || g.home.name}</span>
+        <div
+          style={{
+            fontSize: 16,
+            fontWeight: 700,
+            marginBottom: 8,
+            textAlign: "center",
+          }}
+        >
+          {g.away.name} vs {g.home.name}
         </div>
-        <div style={{ marginLeft: "auto" }}>
-          <strong>{score}</strong>
+
+        {g.arena && (
+          <div
+            style={{
+              fontSize: 13,
+              opacity: 0.7,
+              marginBottom: 8,
+              textAlign: "center",
+            }}
+          >
+            {g.arena}
+          </div>
+        )}
+
+        <div
+          style={{
+            fontSize: 14,
+            opacity: 0.8,
+            marginBottom: 12,
+            textAlign: "center",
+          }}
+        >
+          {hasScore ? (
+            <span style={{ color: "#4caf50", fontWeight: 600 }}>
+              Final: {g.away.score} - {g.home.score}
+            </span>
+          ) : isLive ? (
+            <span style={{ color: "#ff9800", fontWeight: 600 }}>
+              LIVE: {g.away.score || 0} - {g.home.score || 0}
+            </span>
+          ) : (
+            <span>{new Date(g.date).toLocaleDateString()}</span>
+          )}
         </div>
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginTop: 12,
+          }}
+        >
+          <div
+            style={{
+              flex: 1,
+              textAlign: "center",
+              opacity: hasScore && homeWon ? 0.5 : 1,
+              transition: "opacity 200ms",
+            }}
+          >
+            {g.away.logo ? (
+              <img
+                src={g.away.logo}
+                alt={g.away.name}
+                style={{
+                  width: 48,
+                  height: 48,
+                  objectFit: "contain",
+                  marginBottom: 8,
+                }}
+              />
+            ) : null}
+            <div style={{ fontSize: 13, fontWeight: 600 }}>
+              {g.away.code || g.away.name}
+            </div>
+            {hasScore && (
+              <div
+                style={{
+                  fontSize: 20,
+                  fontWeight: 700,
+                  marginTop: 4,
+                  color: awayWon ? "#4caf50" : "inherit",
+                }}
+              >
+                {g.away.score}
+              </div>
+            )}
+          </div>
+
+          <div style={{ fontSize: 12, opacity: 0.5, padding: "0 16px" }}>
+            {hasScore ? "—" : "vs"}
+          </div>
+
+          <div
+            style={{
+              flex: 1,
+              textAlign: "center",
+              opacity: hasScore && awayWon ? 0.5 : 1,
+              transition: "opacity 200ms",
+            }}
+          >
+            {g.home.logo ? (
+              <img
+                src={g.home.logo}
+                alt={g.home.name}
+                style={{
+                  width: 48,
+                  height: 48,
+                  objectFit: "contain",
+                  marginBottom: 8,
+                }}
+              />
+            ) : null}
+            <div style={{ fontSize: 13, fontWeight: 600 }}>
+              {g.home.code || g.home.name}
+            </div>
+            {hasScore && (
+              <div
+                style={{
+                  fontSize: 20,
+                  fontWeight: 700,
+                  marginTop: 4,
+                  color: homeWon ? "#4caf50" : "inherit",
+                }}
+              >
+                {g.home.score}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {hasScore && (
+          <div
+            style={{ marginTop: 12, textAlign: "center", fontSize: 12, opacity: 0.6 }}
+          >
+            {new Date(g.date).toLocaleDateString()}
+          </div>
+        )}
       </div>
     </Link>
   );
 }
 
 function LadderRow({ idx, team }) {
+  const record = team.standings
+    ? `${team.standings.wins}-${team.standings.losses}`
+    : "—";
   return (
     <Link to={`/nba/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div
@@ -94,33 +336,22 @@ function LadderRow({ idx, team }) {
           {idx}
         </div>
         {team.logo ? (
-          <img
-            src={team.logo}
-            alt=""
-            width={22}
-            height={22}
-            style={{ objectFit: "contain" }}
-          />
+          <img src={team.logo} alt="" width={22} height={22} style={{ objectFit: "contain" }} />
         ) : (
-          <div
-            style={{
-              width: 22,
-              height: 22,
-              borderRadius: 4,
-              background: "#222",
-            }}
-          />
+          <div style={{ width: 22, height: 22, borderRadius: 4, background: "#222" }} />
         )}
         <div style={{ overflow: "hidden", flex: 1 }}>
           <strong style={{ fontSize: 14 }}>{team.name}</strong>
           <div style={{ fontSize: 12, opacity: 0.7 }}>{team.city}</div>
         </div>
+        <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 600 }}>{record}</div>
       </div>
     </Link>
   );
 }
 
-// News Card Component (adapted to work with your news API format)
+/*  News Card */
+
 function NewsCard({ article }) {
   const timeAgo = (date) => {
     const seconds = Math.floor((new Date() - new Date(date)) / 1000);
@@ -138,15 +369,11 @@ function NewsCard({ article }) {
   };
 
   return (
-    <a 
-      href={article.url} 
-      target="_blank" 
+    <a
+      href={article.url}
+      target="_blank"
       rel="noopener noreferrer"
-      style={{ 
-        textDecoration: "none", 
-        color: "inherit",
-        display: "block"
-      }}
+      style={{ textDecoration: "none", color: "inherit", display: "block" }}
     >
       <div
         style={{
@@ -156,7 +383,7 @@ function NewsCard({ article }) {
           background: "#141414",
           cursor: "pointer",
           transition: "all 120ms ease",
-          marginBottom: 16
+          marginBottom: 16,
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.background = "#1b1b1b";
@@ -167,7 +394,6 @@ function NewsCard({ article }) {
           e.currentTarget.style.borderColor = "#2a2a2a";
         }}
       >
-        {/* Image - using 'image' field from your API */}
         {article.image && (
           <div
             style={{
@@ -179,10 +405,7 @@ function NewsCard({ article }) {
             }}
           />
         )}
-
-        {/* Content */}
         <div style={{ padding: 16 }}>
-          {/* Source and time - using 'source' field from your API */}
           <div
             style={{
               display: "flex",
@@ -196,20 +419,9 @@ function NewsCard({ article }) {
             <span style={{ fontWeight: 600 }}>{article.source || "Unknown"}</span>
             <span>{timeAgo(article.publishedAt)}</span>
           </div>
-
-          {/* Title */}
-          <h4
-            style={{
-              margin: "0 0 8px 0",
-              fontSize: 16,
-              fontWeight: 600,
-              lineHeight: 1.4,
-            }}
-          >
+          <h4 style={{ margin: "0 0 8px 0", fontSize: 16, fontWeight: 600, lineHeight: 1.4 }}>
             {article.title}
           </h4>
-
-          {/* Description */}
           {article.description && (
             <p
               style={{
@@ -232,6 +444,8 @@ function NewsCard({ article }) {
   );
 }
 
+/* Main */
+
 export default function NBA() {
   const [tab, setTab] = useState("home");
   const [games, setGames] = useState([]);
@@ -241,44 +455,37 @@ export default function NBA() {
   const [newsLoading, setNewsLoading] = useState(true);
   const [err, setErr] = useState("");
 
-  const date = todayISO();
-
-  // Fetch NBA games and teams
+  // Fetch data
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setLoading(true);
         setErr("");
-        
-        console.log('Fetching NBA data for date:', date);
-        
-        const [gRes, tRes] = await Promise.all([
-          fetch(`/api/nba/games?date=${date}&league=standard`),
+        const currentSeason = 2023
+
+        const [tRes, sRes] = await Promise.all([
           fetch(`/api/nba/teams`),
+          fetch(`/api/nba/standings?season=${currentSeason}&league=standard`),
         ]);
 
-        if (!gRes.ok) {
-          const errorText = await gRes.text();
-          console.error('Games API error:', gRes.status, errorText);
-          throw new Error(`Games API returned ${gRes.status}`);
-        }
-        
-        if (!tRes.ok) {
-          const errorText = await tRes.text();
-          console.error('Teams API error:', tRes.status, errorText);
-          throw new Error(`Teams API returned ${tRes.status}`);
-        }
+        if (!tRes.ok) throw new Error(`Teams API returned ${tRes.status}`);
+        const tJson = await tRes.json();
+        const sJson = await sRes.json();
+
+        const gRes = await fetch(
+          `/api/nba/games?season=${currentSeason}&league=standard&from=2024-03-01&to=2024-07-01&onlyFinal=true`
+        );
+
 
         const gJson = await gRes.json();
-        const tJson = await tRes.json();
-
         if (!alive) return;
 
-        const gamesParsed = (gJson.response || []).map((g) => ({
+        const allGames = (gJson.response || []).map((g) => ({
           id: g.id,
           date: g.date?.start,
           status: g.status?.long || g.status?.short || "Scheduled",
+          arena: g.arena || null,
           home: {
             id: g.teams?.home?.id,
             name: g.teams?.home?.name,
@@ -295,22 +502,51 @@ export default function NBA() {
           },
         }));
 
-        // Filter to NBA teams only 
-        const nbaTeams = (tJson?.teams || []).filter(team => 
-          team.conference && team.conference !== ""
-        );
-        
-        console.log(`Filtered to ${nbaTeams.length} NBA teams`);
+        const completedGames = allGames
+          .filter((g) => g.away.score != null && g.home.score != null)
+          .sort((a, b) => new Date(b.date) - new Date(a.date))
+          .slice(0, 20);
 
-        const shuffled = [...nbaTeams].sort(() => Math.random() - 0.5);
+        const standings = sJson.response || [];
+        const standingsMap = {};
+        standings.forEach((s) => {
+          if (s.team?.id) {
+            standingsMap[s.team.id] = {
+              wins: s.win?.total || 0,
+              losses: s.loss?.total || 0,
+              winPct: s.win?.percentage || "0",
+              conferenceRank: s.conference?.rank || 999,
+              conference: s.conference?.name || "",
+            };
+          }
+        });
 
-        setGames(gamesParsed);
-        setTeams(shuffled);
-        
-        console.log('Loaded games:', gamesParsed.length);
-        console.log('Loaded NBA teams:', shuffled.length);
+        const nbaTeams = (tJson?.teams || [])
+          .filter((team) => team.conference && team.conference !== "")
+          .map((team) => ({
+            ...team,
+            standings: standingsMap[team.id] || {
+              wins: 0,
+              losses: 0,
+              winPct: "0",
+              conferenceRank: 999,
+              conference: team.conference,
+            },
+          }));
+
+        const sorted = [...nbaTeams].sort((a, b) => {
+          if (a.conference !== b.conference) {
+            return a.conference === "East" ? -1 : 1;
+          }
+          return (
+            (a.standings?.conferenceRank || 999) -
+            (b.standings?.conferenceRank || 999)
+          );
+        });
+
+        setGames(completedGames);
+        setTeams(sorted);
       } catch (e) {
-        console.error('NBA data loading error:', e);
         if (alive) setErr(e.message || "Failed to load NBA data");
       } finally {
         if (alive) setLoading(false);
@@ -319,50 +555,20 @@ export default function NBA() {
     return () => {
       alive = false;
     };
-  }, [date]);
+  }, []);
 
-  // Fetch news using YOUR existing news API
+  // News
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setNewsLoading(true);
-        console.log('Fetching sports news...');
-        
-        // Using your existing /api/news endpoint
-        const res = await fetch('/api/news');
-        
-        if (!res.ok) {
-          console.error('News API error:', res.status);
-          throw new Error(`News API returned ${res.status}`);
-        }
-
+        const res = await fetch("/api/news/nba");
+        if (!res.ok) throw new Error(`News API returned ${res.status}`);
         const data = await res.json();
-        console.log('News response:', data);
-
         if (!alive) return;
-
-        // Your API returns { articles: [...] }
-        const articles = data.articles || [];
-        
-        // Filter for NBA/basketball related news
-        const nbaNews = articles.filter(article => {
-          const text = `${article.title} ${article.description}`.toLowerCase();
-          return text.includes('nba') || 
-                 text.includes('basketball') || 
-                 text.includes('lakers') || 
-                 text.includes('celtics') ||
-                 text.includes('warriors') ||
-                 text.includes('lebron') ||
-                 text.includes('curry');
-        });
-
-        const newsToShow = nbaNews.length > 0 ? nbaNews.slice(0, 5) : articles.slice(0, 5);
-        
-        setNews(newsToShow);
-        console.log('Loaded news articles:', newsToShow.length);
-      } catch (e) {
-        console.error('News loading error:', e);
+        setNews((data.articles || []).slice(0, 5));
+      } catch {
       } finally {
         if (alive) setNewsLoading(false);
       }
@@ -377,7 +583,7 @@ export default function NBA() {
       <div style={{ padding: 24, textAlign: "center" }}>
         <div>Loading NBA data...</div>
         <div style={{ fontSize: 12, opacity: 0.6, marginTop: 8 }}>
-          Fetching teams and games from API
+          Fetching teams, standings, and recent games
         </div>
       </div>
     );
@@ -389,101 +595,120 @@ export default function NBA() {
         <div style={{ color: "tomato", marginBottom: 16 }}>
           <strong>Error:</strong> {err}
         </div>
-        <div style={{ fontSize: 14, opacity: 0.7 }}>
-          <p>Possible issues:</p>
-          <ul>
-            <li>Backend server not running (check port 5000)</li>
-            <li>API key expired or rate limited</li>
-            <li>Network connection issues</li>
-          </ul>
-          <button 
-            onClick={() => window.location.reload()} 
-            style={{
-              padding: "8px 16px",
-              background: "#333",
-              border: "1px solid #555",
-              borderRadius: 6,
-              color: "#fff",
-              cursor: "pointer",
-            }}
-          >
-            Retry
-          </button>
-        </div>
+        <button
+          onClick={() => window.location.reload()}
+          style={{
+            padding: "8px 16px",
+            background: "#333",
+            border: "1px solid #555",
+            borderRadius: 6,
+            color: "#fff",
+            cursor: "pointer",
+          }}
+        >
+          Retry
+        </button>
       </div>
     );
   }
 
   const totalGames = games.length;
-  const totalPoints = games.reduce(
-    (sum, g) => sum + (g.home.score || 0) + (g.away.score || 0),
-    0
+  const totals = games.map((g) => (g.home.score || 0) + (g.away.score || 0));
+  const totalPoints = totals.reduce((a, b) => a + b, 0);
+  const avgPoints = totalGames > 0 ? totalPoints / totalGames : 0;
+
+  const mean = avgPoints || 0;
+  const variance =
+    totalGames > 0
+      ? totals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / totalGames
+      : 0;
+  const std = Math.sqrt(variance);
+  const pointsSpreadIdx = mean ? (std / mean).toFixed(2) : "0.00";
+
+  const highestGame = totals.length ? Math.max(...totals) : 0;
+  const biggestMargin = games.length
+    ? Math.max(
+        ...games.map((g) =>
+          Math.abs((g.home.score || 0) - (g.away.score || 0))
+        )
+      )
+    : 0;
+
+  const homeWins = games.filter(
+    (g) => (g.home.score || 0) > (g.away.score || 0)
+  ).length;
+  const awayWins = games.filter(
+    (g) => (g.away.score || 0) > (g.home.score || 0)
+  ).length;
+  const otGames = games.filter((g) => /OT/i.test(g.status || "")).length;
+
+  const teamsByWins = [...teams].sort(
+    (a, b) => (b.standings?.wins || 0) - (a.standings?.wins || 0)
   );
-  const avgPoints = totalGames > 0 ? (totalPoints / totalGames).toFixed(1) : 0;
+  const gap =
+    teamsByWins.length >= 2
+      ? Math.abs(
+          (teamsByWins[0].standings?.wins || 0) -
+            (teamsByWins[1].standings?.wins || 0)
+        )
+      : 0;
+
+  const winsChart = teamsByWins.slice(0, 8).map((t) => ({
+    name: t.name,
+    wins: t.standings?.wins || 0,
+  }));
+  const maxWins = winsChart.length ? winsChart[0].wins : 0;
+
+  const eastTeams = teams.filter((t) => t.conference === "East");
+  const westTeams = teams.filter((t) => t.conference === "West");
 
   return (
     <div style={{ padding: 24 }}>
+      {/* Header */}
       <div
         style={{
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          justifyContent: "center",
           textAlign: "center",
-          marginBottom: 24,
+          marginBottom: 20,
         }}
       >
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 36,
-            letterSpacing: 1,
-            textTransform: "uppercase",
-          }}
-        >
+        <h1 style={{ margin: 0, fontSize: 36, letterSpacing: 1, textTransform: "uppercase" }}>
           NBA
         </h1>
-
         <div style={{ marginTop: 8 }}>
           <SegmentedToggle
             value={tab}
-            onChange={setTab}
+            onChange={(v) => setTab(String(v).toLowerCase())}
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
             ]}
           />
         </div>
-
-        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>
-          Season {new Date().getFullYear()}
-        </div>
+        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>Season 2023</div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "300px 1fr 320px",
-          gap: 16,
-        }}
-      >
-        {/* Left side - Recent games */}
+      {/* Three-column layout */}
+      <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
         <div>
-          <Panel title="Recent">
-            {games.length === 0 && (
-              <div style={{ opacity: 0.7 }}>
-                No games scheduled for {new Date(date).toLocaleDateString()}
+          <Panel title="Recent Games">
+            {games.length === 0 ? (
+              <div style={{ opacity: 0.7, textAlign: "center", padding: 20 }}>
+                No recent games found
+              </div>
+            ) : (
+              <div style={{paddingRight: 4 }}>
+                {games.map((g) => (
+                  <GameCard key={g.id} g={g} />
+                ))}
               </div>
             )}
-            <div style={{ display: "grid", gap: 10 }}>
-              {games.map((g) => (
-                <GameRow key={g.id} g={g} />
-              ))}
-            </div>
           </Panel>
         </div>
 
-        {/* Center - News feed or stats */}
+        {/* Center – Home or Stats */}
         <div>
           {tab === "home" ? (
             <Panel title="NBA News & Highlights">
@@ -500,12 +725,17 @@ export default function NBA() {
                     border: "1px dashed #333",
                     borderRadius: 10,
                     color: "#999",
+                    textAlign: "center",
+                    padding: 20,
                   }}
                 >
-                  No news available at the moment
+                  No NBA news available at the moment
+                  <div style={{ fontSize: 12, marginTop: 8 }}>
+                    Check back later for updates
+                  </div>
                 </div>
               ) : (
-                <div style={{paddingRight: 4 }}>
+                <div style={{ paddingRight: 4 }}>
                   {news.map((article, idx) => (
                     <NewsCard key={idx} article={article} />
                   ))}
@@ -513,49 +743,59 @@ export default function NBA() {
               )}
             </Panel>
           ) : (
-            <Panel title="Today's Summary Stats">
-              <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-                <div>
-                  🕹️ Total Games: <strong>{totalGames}</strong>
-                </div>
-                <div>
-                  🏀 Total Combined Points: <strong>{totalPoints}</strong>
-                </div>
-                <div>
-                  📊 Average Points per Game: <strong>{avgPoints}</strong>
-                </div>
-              </div>
-              {totalGames === 0 && (
-                <div style={{ opacity: 0.6, marginTop: 12 }}>
-                  No games found for today — check back later!
-                </div>
-              )}
-            </Panel>
+<             Panel title="Wins by team — Top 8">
+             {winsChart.map((t) => (
+              <BarRow key={t.name} name={t.name} value={t.wins} max={maxWins} />
+              ))}
+</Panel>
           )}
         </div>
 
-        {/* Right side - Teams */}
+        {/* Right – Standings by conference */}
         <div>
-          <Panel title="Teams">
+          <Panel title="Standings">
             {teams.length === 0 ? (
               <div style={{ opacity: 0.7 }}>No teams loaded</div>
             ) : (
               <div style={{paddingRight: 4 }}>
-                <div style={{ marginBottom: 8, fontSize: 12, opacity: 0.7 }}>
-                  {teams.length} NBA Teams
-                </div>
-                {teams.map((t, i) => (
-                  <LadderRow
-                    key={t.id}
-                    idx={i + 1}
-                    team={{
-                      id: t.id,
-                      name: t.name,
-                      logo: t.logo,
-                      city: t.city,
+                {/* Eastern */}
+                <div style={{ marginBottom: 16 }}>
+                  <div
+                    style={{
+                      marginBottom: 8,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      opacity: 0.9,
+                      textTransform: "uppercase",
+                      letterSpacing: 0.5,
                     }}
-                  />
-                ))}
+                  >
+                    Eastern Conference
+                  </div>
+                  {eastTeams.map((t, i) => (
+                    <LadderRow key={t.id} idx={i + 1} team={t} />
+                  ))}
+                </div>
+
+                {/* Western */}
+                <div>
+                  <div
+                    style={{
+                      marginBottom: 8,
+                      marginTop: 24,
+                      fontSize: 13,
+                      fontWeight: 700,
+                      opacity: 0.9,
+                      textTransform: "uppercase",
+                      letterSpacing: 0.5,
+                    }}
+                  >
+                    Western Conference
+                  </div>
+                  {westTeams.map((t, i) => (
+                    <LadderRow key={t.id} idx={i + 1} team={t} />
+                  ))}
+                </div>
               </div>
             )}
           </Panel>
