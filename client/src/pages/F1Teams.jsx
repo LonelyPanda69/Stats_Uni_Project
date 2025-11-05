@@ -350,7 +350,6 @@ export default function F1() {
       points,
       wins,
       pointsPerRace,
-      driversCount: Array.isArray(team.drivers) ? team.drivers.length : 0,
     };
   };
 
@@ -359,7 +358,6 @@ export default function F1() {
     points: { label: "Championship Points" },
     wins: { label: "Race Wins (Season)" },
     pointsPerRace: { label: "Points per Race" },
-    driversCount: { label: "Number of Drivers" },
   };
 
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
