@@ -4,6 +4,12 @@ StatNerds is A modern, multi-league sports statistics web app that unifies **AFL
 
 **Tech**: React (Vite), Tailwind CSS, React Router, Firebase Auth + Firestore, optional Node/Express API adapters, Render (hosting)
 
+
+
+![](client/public/statnerdsnav.png)
+
+
+
 ---
 
 ## 1 Project Outline
