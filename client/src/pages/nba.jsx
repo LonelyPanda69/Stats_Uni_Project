@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
+import CompareTool from "../components/CompareTool.jsx"; // ⬅️ NEW
 
 /* Small UI atoms */
 
@@ -455,6 +456,8 @@ export default function NBA() {
   const [newsLoading, setNewsLoading] = useState(true);
   const [err, setErr] = useState("");
 
+  const currentSeason = 2021;
+
   // Fetch data
   useEffect(() => {
     let alive = true;
@@ -462,7 +465,6 @@ export default function NBA() {
       try {
         setLoading(true);
         setErr("");
-        const currentSeason = 2023
 
         const [tRes, sRes] = await Promise.all([
           fetch(`/api/nba/teams`),
@@ -474,9 +476,8 @@ export default function NBA() {
         const sJson = await sRes.json();
 
         const gRes = await fetch(
-          `/api/nba/games?season=${currentSeason}&league=standard&from=2024-03-01&to=2024-07-01&onlyFinal=true`
+          `/api/nba/games?season=${currentSeason}&league=standard&onlyFinal=true`
         );
-
 
         const gJson = await gRes.json();
         if (!alive) return;
@@ -577,6 +578,146 @@ export default function NBA() {
       alive = false;
     };
   }, []);
+
+  /* ---------- CompareTool data sources ---------- */
+  const loadTeamsForCompare = async () => {
+    try {
+      const res = await fetch("/api/nba/teams");
+      if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+      const data = await res.json();
+      
+      const teamsList = data?.teams || [];
+      
+      return teamsList.map(t => ({
+        id: String(t.id),
+        name: t.name,
+        displayName: t.name,
+        city: t.city,
+        logo: t.logo,
+        code: t.code,
+        conference: t.conference,
+        division: t.division,
+      }));
+    } catch (error) {
+      console.error("Error loading teams for compare:", error);
+      throw error;
+    }
+  };
+
+  const loadTeamStatsForCompare = async (teamId) => {
+    if (!teamId) {
+      console.warn("loadTeamStatsForCompare called with undefined teamId");
+      return null;
+    }
+    
+    console.log(`[Compare] Loading data for team ${teamId}, season ${currentSeason}`);
+    
+    try {
+      const res = await fetch(`/api/nba/teams/${teamId}/summary?season=${currentSeason}`);
+      
+      // Handles 404 error
+      if (res.status === 404) {
+        console.warn(`[Compare] No data found for team ${teamId} in season ${currentSeason}`);
+        return {
+          wins: 0, losses: 0, winPct: 0, conferenceRank: 0, divisionRank: 0,
+          points: 0, assists: 0, rebounds: 0, fgp: 0, tpp: 0, ftp: 0,
+          steals: 0, blocks: 0, turnovers: 0, fastBreakPoints: 0,
+          pointsInPaint: 0, secondChancePoints: 0,
+        };
+      }
+      
+      if (!res.ok) {
+        console.error(`[Compare] Failed to fetch: ${res.status}`);
+        throw new Error(`HTTP ${res.status}`);
+      }
+      
+      const json = await res.json();
+      console.log(`[Compare] API Response:`, json);
+      
+      const stats = json?.stats || {};
+      const standings = json?.standings || {};
+      
+      // Return both stats (per-game averages) and standings
+      const result = {
+        // Season Record
+        wins: standings.wins ?? 0,
+        losses: standings.losses ?? 0,
+        winPct: standings.winPct ? Number(standings.winPct) * 100 : 0,
+        conferenceRank: standings.conferenceRank ?? 0,
+        divisionRank: standings.divisionRank ?? 0,
+        
+        // Team Statistics
+        points: stats.points ? Number(stats.points) : 0,
+        assists: stats.assists ? Number(stats.assists) : 0,
+        rebounds: stats.rebounds ? Number(stats.rebounds) : 0,
+        fgp: stats.fgp ? Number(stats.fgp) : 0,
+        tpp: stats.tpp ? Number(stats.tpp) : 0,
+        ftp: stats.ftp ? Number(stats.ftp) : 0,
+        steals: stats.steals ? Number(stats.steals) : 0,
+        blocks: stats.blocks ? Number(stats.blocks) : 0,
+        turnovers: stats.turnovers ? Number(stats.turnovers) : 0,
+        fastBreakPoints: stats.fastBreakPoints ? Number(stats.fastBreakPoints) : 0,
+        pointsInPaint: stats.pointsInPaint ? Number(stats.pointsInPaint) : 0,
+        secondChancePoints: stats.secondChancePoints ? Number(stats.secondChancePoints) : 0,
+      };
+      
+      console.log(`[Compare] Returning data:`, result);
+      return result;
+    } catch (error) {
+      console.error(`[Compare] Error loading team ${teamId}:`, error);
+      return {
+        wins: 0, losses: 0, winPct: 0, conferenceRank: 0, divisionRank: 0,
+        points: 0, assists: 0, rebounds: 0, fgp: 0, tpp: 0, ftp: 0,
+        steals: 0, blocks: 0, turnovers: 0, fastBreakPoints: 0,
+        pointsInPaint: 0, secondChancePoints: 0,
+      };
+    }
+  };
+
+  // Custom formatters
+  const formatDecimal = (val) => {
+    if (val == null || isNaN(val)) return '—';
+    return Number(val).toFixed(1);
+  };
+  
+  const formatPercent = (val) => {
+    if (val == null || isNaN(val)) return '—';
+    return Number(val).toFixed(1) + '%';
+  };
+  
+  const formatWhole = (val) => {
+    if (val == null || isNaN(val)) return '—';
+    return Math.round(Number(val));
+  };
+
+  const nbaMetricMeta = {
+    // Season Record 
+    wins: { label: "Wins", fmt: formatWhole },
+    losses: { label: "Losses", fmt: formatWhole, invert: true },
+    winPct: { label: "Win Percentage", fmt: formatPercent },
+    conferenceRank: { label: "Conference Rank", fmt: formatWhole, invert: true },
+    divisionRank: { label: "Division Rank", fmt: formatWhole, invert: true },
+    
+    // Offensive Stats
+    points: { label: "Points per Game", fmt: formatDecimal },
+    assists: { label: "Assists per Game", fmt: formatDecimal },
+    rebounds: { label: "Rebounds per Game", fmt: formatDecimal },
+    
+    // Shooting Percentages
+    fgp: { label: "Field Goal %", fmt: formatPercent },
+    tpp: { label: "Three-Point %", fmt: formatPercent },
+    ftp: { label: "Free Throw %", fmt: formatPercent },
+    
+    // Defensive Stats
+    steals: { label: "Steals per Game", fmt: formatDecimal },
+    blocks: { label: "Blocks per Game", fmt: formatDecimal },
+    turnovers: { label: "Turnovers per Game", fmt: formatDecimal, invert: true },
+    
+    // Advanced Stats
+    fastBreakPoints: { label: "Fast Break Points", fmt: formatDecimal },
+    pointsInPaint: { label: "Points in the Paint", fmt: formatDecimal },
+    secondChancePoints: { label: "Second Chance Points", fmt: formatDecimal },
+  };
 
   if (loading) {
     return (
@@ -684,123 +825,140 @@ export default function NBA() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
         </div>
-        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>Season 2023</div>
+        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>Season {2025}</div>
       </div>
 
-      {/* Three-column layout */}
-      <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
-        <div>
-          <Panel title="Recent Games">
-            {games.length === 0 ? (
-              <div style={{ opacity: 0.7, textAlign: "center", padding: 20 }}>
-                No recent games found
-              </div>
-            ) : (
-              <div style={{paddingRight: 4 }}>
-                {games.map((g) => (
-                  <GameCard key={g.id} g={g} />
-                ))}
-              </div>
-            )}
+      {/* Three-column layout*/}
+      {tab === "compare" ? (
+        <div style={{ maxWidth: 1200, margin: "0 auto" }}>
+          <Panel title="Compare NBA Teams">
+            <CompareTool
+              sport="NBA"
+              loadTeams={loadTeamsForCompare}
+              loadTeamStats={loadTeamStatsForCompare}
+              metricMeta={nbaMetricMeta}
+            />
+            <div style={{ marginTop: 8, fontSize: 12, opacity: 0.65 }}>
+              Comparing stats for the NBA season. Teams showing all zeros did not play in this season (expansion teams, relocated teams, or inactive franchises).
+            </div>
           </Panel>
         </div>
-
-        {/* Center – Home or Stats */}
-        <div>
-          {tab === "home" ? (
-            <Panel title="NBA News & Highlights">
-              {newsLoading ? (
-                <div style={{ padding: 20, textAlign: "center", opacity: 0.7 }}>
-                  Loading news...
-                </div>
-              ) : news.length === 0 ? (
-                <div
-                  style={{
-                    height: 220,
-                    display: "grid",
-                    placeItems: "center",
-                    border: "1px dashed #333",
-                    borderRadius: 10,
-                    color: "#999",
-                    textAlign: "center",
-                    padding: 20,
-                  }}
-                >
-                  No NBA news available at the moment
-                  <div style={{ fontSize: 12, marginTop: 8 }}>
-                    Check back later for updates
-                  </div>
+      ) : (
+        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
+          <div>
+            <Panel title="Recent Games">
+              {games.length === 0 ? (
+                <div style={{ opacity: 0.7, textAlign: "center", padding: 20 }}>
+                  No recent games found
                 </div>
               ) : (
                 <div style={{ paddingRight: 4 }}>
-                  {news.map((article, idx) => (
-                    <NewsCard key={idx} article={article} />
+                  {games.map((g) => (
+                    <GameCard key={g.id} g={g} />
                   ))}
                 </div>
               )}
             </Panel>
-          ) : (
-<             Panel title="Wins by team — Top 8">
-             {winsChart.map((t) => (
-              <BarRow key={t.name} name={t.name} value={t.wins} max={maxWins} />
-              ))}
-</Panel>
-          )}
-        </div>
+          </div>
 
-        {/* Right – Standings by conference */}
-        <div>
-          <Panel title="Standings">
-            {teams.length === 0 ? (
-              <div style={{ opacity: 0.7 }}>No teams loaded</div>
+          {/* Center – Home or Stats */}
+          <div>
+            {tab === "home" ? (
+              <Panel title="NBA News & Highlights">
+                {newsLoading ? (
+                  <div style={{ padding: 20, textAlign: "center", opacity: 0.7 }}>
+                    Loading news...
+                  </div>
+                ) : news.length === 0 ? (
+                  <div
+                    style={{
+                      height: 220,
+                      display: "grid",
+                      placeItems: "center",
+                      border: "1px dashed #333",
+                      borderRadius: 10,
+                      color: "#999",
+                      textAlign: "center",
+                      padding: 20,
+                    }}
+                  >
+                    No NBA news available at the moment
+                    <div style={{ fontSize: 12, marginTop: 8 }}>
+                      Check back later for updates
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ paddingRight: 4 }}>
+                    {news.map((article, idx) => (
+                      <NewsCard key={idx} article={article} />
+                    ))}
+                  </div>
+                )}
+              </Panel>
             ) : (
-              <div style={{paddingRight: 4 }}>
-                {/* Eastern */}
-                <div style={{ marginBottom: 16 }}>
-                  <div
-                    style={{
-                      marginBottom: 8,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      opacity: 0.9,
-                      textTransform: "uppercase",
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    Eastern Conference
-                  </div>
-                  {eastTeams.map((t, i) => (
-                    <LadderRow key={t.id} idx={i + 1} team={t} />
-                  ))}
-                </div>
-
-                {/* Western */}
-                <div>
-                  <div
-                    style={{
-                      marginBottom: 8,
-                      marginTop: 24,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      opacity: 0.9,
-                      textTransform: "uppercase",
-                      letterSpacing: 0.5,
-                    }}
-                  >
-                    Western Conference
-                  </div>
-                  {westTeams.map((t, i) => (
-                    <LadderRow key={t.id} idx={i + 1} team={t} />
-                  ))}
-                </div>
-              </div>
+              <Panel title="Wins by team — Top 8">
+                {winsChart.map((t) => (
+                  <BarRow key={t.name} name={t.name} value={t.wins} max={maxWins} />
+                ))}
+              </Panel>
             )}
-          </Panel>
+          </div>
+
+          {/* Right side – Standings by conference */}
+          <div>
+            <Panel title="Standings">
+              {teams.length === 0 ? (
+                <div style={{ opacity: 0.7 }}>No teams loaded</div>
+              ) : (
+                <div style={{ paddingRight: 4 }}>
+                  {/* Eastern */}
+                  <div style={{ marginBottom: 16 }}>
+                    <div
+                      style={{
+                        marginBottom: 8,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        opacity: 0.9,
+                        textTransform: "uppercase",
+                        letterSpacing: 0.5,
+                      }}
+                    >
+                      Eastern Conference
+                    </div>
+                    {eastTeams.map((t, i) => (
+                      <LadderRow key={t.id} idx={i + 1} team={t} />
+                    ))}
+                  </div>
+
+                  {/* Western */}
+                  <div>
+                    <div
+                      style={{
+                        marginBottom: 8,
+                        marginTop: 24,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        opacity: 0.9,
+                        textTransform: "uppercase",
+                        letterSpacing: 0.5,
+                      }}
+                    >
+                      Western Conference
+                    </div>
+                    {westTeams.map((t, i) => (
+                      <LadderRow key={t.id} idx={i + 1} team={t} />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </Panel>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

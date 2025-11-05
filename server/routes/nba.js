@@ -154,7 +154,7 @@ router.get("/standings", async (req, res) => {
 // Team Summary 
 router.get("/teams/:id/summary", async (req, res) => {
   const { id } = req.params;
-  const season = req.query.season || 2024;
+  const season = req.query.season || 2021;
 
   try {
     console.log(`[NBA] Fetching summary for team ${id}, season ${season}`);
@@ -163,18 +163,38 @@ router.get("/teams/:id/summary", async (req, res) => {
       const [teamResp, standingsResp, statsResp, gamesResp] = await Promise.all([
         api.get("/teams", { params: { id, league: "standard" } }),
         api.get("/standings", { params: { league: "standard", season, team: id } }),
-        api.get("/teams/statistics", { params: { season, team: id } }),
+        api.get("/teams/statistics", { params: { season, id } }),
         api.get("/games", { params: { season, team: id, league: "standard" } }),
       ]);
 
       const team = (teamResp.data?.response || [])[0] || null;
       const standing = (standingsResp.data?.response || [])[0] || null;
-      const stats = statsResp.data?.response || null;
+      const rawStats = (statsResp.data?.response || [])[0] || null;
       const games = (gamesResp.data?.response || []) || [];
 
       const recent = [...games]
         .sort((a, b) => new Date(b.date.start) - new Date(a.date.start))
         .slice(0, 5);
+
+      // Calculate per-game stats from season totals
+      let stats = null;
+      if (rawStats && rawStats.games) {
+        const gamesPlayed = rawStats.games || 1; // Avoid division by zero
+        stats = {
+          points: rawStats.points ? (rawStats.points / gamesPlayed).toFixed(1) : null,
+          assists: rawStats.assists ? (rawStats.assists / gamesPlayed).toFixed(1) : null,
+          rebounds: rawStats.totReb ? (rawStats.totReb / gamesPlayed).toFixed(1) : null,
+          fgp: rawStats.fgp || null,
+          tpp: rawStats.tpp || null,
+          ftp: rawStats.ftp || null,
+          steals: rawStats.steals ? (rawStats.steals / gamesPlayed).toFixed(1) : null,
+          blocks: rawStats.blocks ? (rawStats.blocks / gamesPlayed).toFixed(1) : null,
+          turnovers: rawStats.turnovers ? (rawStats.turnovers / gamesPlayed).toFixed(1) : null,
+          fastBreakPoints: rawStats.fastBreakPoints ? (rawStats.fastBreakPoints / gamesPlayed).toFixed(1) : null,
+          pointsInPaint: rawStats.pointsInPaint ? (rawStats.pointsInPaint / gamesPlayed).toFixed(1) : null,
+          secondChancePoints: rawStats.secondChancePoints ? (rawStats.secondChancePoints / gamesPlayed).toFixed(1) : null,
+        };
+      }
 
       return {
         season: Number(season),
@@ -205,20 +225,7 @@ router.get("/teams/:id/summary", async (req, res) => {
             ? { w: standing.win.away, l: standing.loss.away }
             : null,
         },
-        stats: stats && {
-          points: stats.points ?? null,
-          assists: stats.assists ?? null,
-          rebounds: stats.totReb ?? stats.rebounds ?? null,
-          fgp: stats.fgp ?? null,  
-          tpp: stats.tpp ?? null,   
-          ftp: stats.ftp ?? null,  
-          steals: stats.steals ?? null,
-          blocks: stats.blocks ?? null,
-          turnovers: stats.turnovers ?? null,
-          fastBreakPoints: stats.fastBreakPoints ?? null,
-          pointsInPaint: stats.pointsInPaint ?? null,
-          secondChancePoints: stats.secondChancePoints ?? null,
-        },
+        stats: stats,
         recentGames: recent.map(g => ({
           id: g.id,
           date: g.date?.start,
