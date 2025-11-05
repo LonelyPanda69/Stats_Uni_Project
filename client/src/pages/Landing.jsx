@@ -31,7 +31,7 @@ function buildTeamPath({ sport, teamId, teamName }) {
     case "nfl":
       return `/nfl/team/${encodeURIComponent(id)}`;
     case "nba":
-      return `/nba/team/${encodeURIComponent(id)}`;
+      return `/nba/${encodeURIComponent(id)}`;
     case "afl":
       return `/afl/team/${encodeURIComponent(id)}`;
     case "f1":
@@ -427,6 +427,83 @@ export default function Landing() {
   const [f1Schedule, setF1Schedule] = useState([]); // next 2 races
   const [f1TopWins, setF1TopWins] = useState([]); // top 3 by wins (with colour if available)
   const [f1TeamsMeta, setF1TeamsMeta] = useState([]); // for team_colour
+
+  // --- NBA Top-3 by Wins ---
+  const [nbaTop, setNbaTop] = useState({ rows: [], err: "", loading: true });
+  const NBA_SEASON = 2025; // adjust if you want to drive from elsewhere
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setNbaTop((s) => ({ ...s, loading: true, err: "" }));
+
+        const [tRes, sRes] = await Promise.all([
+          fetch(getApiUrl(`/api/nba/teams`)),
+          fetch(
+            getApiUrl(`/api/nba/standings?season=${NBA_SEASON}&league=standard`)
+          ),
+        ]);
+
+        if (!tRes.ok) throw new Error(`NBA teams HTTP ${tRes.status}`);
+        if (!sRes.ok) throw new Error(`NBA standings HTTP ${sRes.status}`);
+
+        const tJson = await tRes.json();
+        const sJson = await sRes.json();
+
+        // Map team id -> { name, logo }
+        const teamMeta = new Map(
+          (tJson?.teams || []).map((t) => [
+            t.id,
+            { name: t.name, logo: t.logo },
+          ])
+        );
+
+        // Normalize standings rows
+        const rows = (sJson?.response || [])
+          .map((r) => ({
+            id: r.team?.id,
+            wins: Number(r.win?.total || 0),
+            losses: Number(r.loss?.total || 0),
+            winPct: Number(r.win?.percentage || r.win?.pct || 0),
+            conferenceRank: Number(r.conference?.rank || 999),
+          }))
+          .filter((r) => r.id != null);
+
+        // Sort: wins desc, winPct desc, conf rank asc
+        rows.sort(
+          (a, b) =>
+            b.wins - a.wins ||
+            b.winPct - a.winPct ||
+            a.conferenceRank - b.conferenceRank
+        );
+
+        const top3 = rows.slice(0, 3).map((r) => {
+          const meta = teamMeta.get(r.id) || {};
+          return {
+            id: r.id,
+            name: meta.name || "Team",
+            logo: meta.logo || null,
+            wins: r.wins,
+            losses: r.losses,
+          };
+        });
+
+        if (!alive) return;
+        setNbaTop({ rows: top3, err: "", loading: false });
+      } catch (e) {
+        if (!alive) return;
+        setNbaTop({
+          rows: [],
+          err: e.message || "Failed to load NBA standings",
+          loading: false,
+        });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // Schedule: /api/f1/races?season=current
   useEffect(() => {
@@ -1000,34 +1077,67 @@ export default function Landing() {
           </CardShell>
 
           {/* NBA placeholder */}
+          {/* NBA Top 3 by Wins */}
           <CardShell className="mt-4">
-            <SectionTitle>NBA Leaders (placeholder)</SectionTitle>
-            <div className="flex flex-col">
-              <div
-                className="flex items-center justify-between py-2"
-                style={{ borderBottom: "1px solid var(--line)" }}
-              >
-                <div className="font-semibold">Points per Game</div>
-                <div className="text-xs" style={{ color: "var(--muted)" }}>
-                  —
+            <SectionTitle>Top Teams by Wins (NBA)</SectionTitle>
+
+            {nbaTop.loading ? (
+              <>
+                <PlaceholderRow height={72} />
+                <PlaceholderRow height={72} />
+                <PlaceholderRow height={72} />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  Loading NBA standings…
                 </div>
+              </>
+            ) : nbaTop.err ? (
+              <div className="text-sm" style={{ color: "tomato" }}>
+                {nbaTop.err}
               </div>
-              <div
-                className="flex items-center justify-between py-2"
-                style={{ borderBottom: "1px solid var(--line)" }}
-              >
-                <div className="font-semibold">Assists per Game</div>
-                <div className="text-xs" style={{ color: "var(--muted)" }}>
-                  —
+            ) : nbaTop.rows.length === 0 ? (
+              <>
+                <PlaceholderRow height={72} />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  No NBA standings available.
                 </div>
+              </>
+            ) : (
+              <div className="flex flex-col">
+                {nbaTop.rows.map((t, i) => (
+                  <div
+                    key={t.id ?? i}
+                    className="flex items-center justify-between py-2"
+                    style={{
+                      borderBottom:
+                        i < nbaTop.rows.length - 1
+                          ? "1px solid var(--line)"
+                          : "none",
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      {t.logo ? (
+                        <img
+                          src={t.logo}
+                          alt={t.name}
+                          className="w-6 h-6 object-contain rounded"
+                        />
+                      ) : (
+                        <div
+                          className="w-6 h-6 rounded"
+                          style={{ background: "#222" }}
+                        />
+                      )}
+                      <div className="font-semibold text-sm">
+                        {i + 1}. {t.name}
+                      </div>
+                    </div>
+                    <div className="text-xs" style={{ color: "var(--muted)" }}>
+                      {t.wins}-{t.losses}
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className="flex items-center justify-between py-2">
-                <div className="font-semibold">Rebounds per Game</div>
-                <div className="text-xs" style={{ color: "var(--muted)" }}>
-                  —
-                </div>
-              </div>
-            </div>
+            )}
           </CardShell>
         </aside>
       </div>

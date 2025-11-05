@@ -1,7 +1,5 @@
 /**
- * This is the sign up page for creating that new users with optional option of choosing
- * their favourite team. Will also consider creating selection option once our team talk
- * together in meeting.
+ * Sign up -> then send the user to Pick Team.
  */
 
 import { useState } from "react";
@@ -12,9 +10,9 @@ export default function Signup() {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
   const [err, setErr] = useState("");
-  const { signup, asFriendlyError, setPrefTeam } = useAuth();
+
+  const { signup, asFriendlyError } = useAuth();
   const navigate = useNavigate();
 
   const onSubmit = async (e) => {
@@ -32,6 +30,7 @@ export default function Signup() {
     <div className="auth">
       <section className="card">
         <h1>Create account</h1>
+
         <form className="form" onSubmit={onSubmit}>
           <label>
             Display name (optional)
@@ -40,6 +39,7 @@ export default function Signup() {
               onChange={(e) => setDisplayName(e.target.value)}
             />
           </label>
+
           <label>
             Email
             <input
@@ -49,6 +49,7 @@ export default function Signup() {
               required
             />
           </label>
+
           <label>
             Password
             <input
@@ -59,17 +60,11 @@ export default function Signup() {
               minLength={6}
             />
           </label>
-          <label>
-            Preferred team (optional for now)
-            <input
-              value={team}
-              onChange={(e) => setTeam(e.target.value)}
-              placeholder="e.g. Boston Celtics"
-            />
-          </label>
+
           {err && <p className="msg err">{err}</p>}
           <button type="submit">Sign up</button>
         </form>
+
         <p className="helper" style={{ marginTop: 12 }}>
           Have an account? <Link to="/login">Log in</Link>
         </p>

@@ -1,7 +1,47 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
+import CompareTool from "../components/CompareTool";
 import { getApiUrl } from "../lib/api.js";
+
+// Team logo mapping
+const TEAM_LOGOS = {
+  ferrari: "https://upload.wikimedia.org/wikipedia/fr/c/c0/Scuderia_Ferrari_Logo.svg",
+  mclaren: "https://upload.wikimedia.org/wikipedia/en/6/66/McLaren_Racing_logo.svg",
+  mercedes: "https://upload.wikimedia.org/wikipedia/commons/2/21/Mercedes-Benz_in_Formula_One_logo.svg",
+  red_bull: "https://upload.wikimedia.org/wikipedia/en/4/44/Red_bull_racing.png",
+  rb: "https://upload.wikimedia.org/wikipedia/en/2/2b/VCARB_F1_logo.svg",
+  williams: "https://upload.wikimedia.org/wikipedia/en/d/d9/Atlassian_Williams_Racing_2025.svg",
+  aston_martin: "https://upload.wikimedia.org/wikipedia/en/1/15/Aston_Martin_Aramco_2024_logo.png",
+  haas: "https://upload.wikimedia.org/wikipedia/commons/9/92/MoneyGram_Haas_F1_Team_Logo.svg",
+  sauber: "https://upload.wikimedia.org/wikipedia/commons/d/de/2023_Stake_F1_Team_Kick_Sauber_logo.png",
+  alpine: "https://upload.wikimedia.org/wikipedia/commons/2/24/Logo_of_alpine_f1_team_2022.png",
+};
+
+function getTeamLogo(team, meta) {
+  const id = String(team?.constructorId || "").toLowerCase();
+  if (TEAM_LOGOS[id]) return TEAM_LOGOS[id];
+  
+  const metaId = String(meta?.id || "").toLowerCase();
+  if (TEAM_LOGOS[metaId]) return TEAM_LOGOS[metaId];
+  
+  const name = String(team?.name || "").toLowerCase();
+  for (const [key, logo] of Object.entries(TEAM_LOGOS)) {
+    const keywords = key.replace(/_/g, " ");
+    if (name.includes(keywords) || keywords.includes(name)) {
+      return logo;
+    }
+  }
+  
+  if (name.includes("racing bulls") || name.includes("vcarb") || name.includes("rb f1")) {
+    return TEAM_LOGOS.rb;
+  }
+  if (name.includes("kick") || name.includes("stake")) {
+    return TEAM_LOGOS.sauber;
+  }
+  
+  return null;
+}
 
 function Panel({ title, children }) {
   return (
@@ -13,6 +53,9 @@ function Panel({ title, children }) {
 }
 
 function LadderRow({ idx, team }) {
+  const logo = getTeamLogo(team, team);
+  const teamColor = team.team_colour || "2a2a2a";
+  
   return (
     <Link to={`/f1/team/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div
@@ -23,7 +66,29 @@ function LadderRow({ idx, team }) {
       >
         <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
                       display: "grid", placeItems: "center", fontSize: 12 }}>{idx}</div>
-        <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${team.team_colour || "444"}` }} />
+        
+        {logo ? (
+          <div style={{ 
+            width: 48, 
+            height: 36, 
+            display: "flex", 
+            alignItems: "center", 
+            justifyContent: "center",
+            background: `linear-gradient(135deg, #${teamColor}15 0%, #${teamColor}25 100%)`,
+            border: `1px solid #${teamColor}40`,
+            borderRadius: "6px",
+            padding: "4px"
+          }}>
+            <img
+              src={logo}
+              alt={team.name}
+              style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+            />
+          </div>
+        ) : (
+          <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${teamColor}` }} />
+        )}
+        
         <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
           <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {team.name}
@@ -289,6 +354,76 @@ export default function F1() {
     };
   }, [standings, races]);
 
+
+  const loadTeamsForCompare = async () => {
+    const res = await fetch(getApiUrl("/api/f1/teams"));
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const teams = Array.isArray(data?.teams) ? data.teams : [];
+    return teams.map(t => ({
+      id: t.id,
+      name: t.name,
+      logo: getTeamLogo({ name: t.name, constructorId: t.id }, t) || t.logo,
+      displayName: t.name,
+      color: t.team_colour ? `#${t.team_colour}` : null,
+    }));
+  };
+
+  const loadTeamStatsForCompare = async (teamId) => {
+    // Load team details which includes drivers
+    const teamRes = await fetch(getApiUrl(`/api/f1/teams/${encodeURIComponent(teamId)}`));
+    if (!teamRes.ok) throw new Error(`team HTTP ${teamRes.status}`);
+    const teamData = await teamRes.json();
+    const team = teamData?.team || {};
+    
+    // Get constructor standings to get points, wins, position
+    const standRes = await fetch(getApiUrl(`/api/f1/constructor-standings?season=current`));
+    if (!standRes.ok) throw new Error(`standings HTTP ${standRes.status}`);
+    const standData = await standRes.json();
+    const standings = Array.isArray(standData.standings) ? standData.standings : [];
+    
+    // Match team to standing - need to handle name variations
+    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const teamName = norm(team.name || teamId.replace(/_/g, " "));
+    
+    const teamStanding = standings.find(s => {
+      const cid = norm(s.constructorId);
+      const cname = norm(s.name);
+      return cid.includes(teamName) || teamName.includes(cid) || 
+             cname.includes(teamName) || teamName.includes(cname);
+    });
+    
+    // Get races to calculate points per race
+    const racesRes = await fetch(getApiUrl(`/api/f1/races?season=current`));
+    const racesData = racesRes.ok ? await racesRes.json() : { races: [] };
+    const races = Array.isArray(racesData.races) ? racesData.races : [];
+    const now = Date.now();
+    const racesCompleted = races.filter(r => {
+      const d = new Date(`${r.date}${r.time ? 'T' + r.time : 'T00:00:00Z'}`);
+      return !isNaN(d.getTime()) && d.getTime() <= now;
+    }).length;
+    
+    const points = teamStanding?.points || 0;
+    const wins = teamStanding?.wins || 0;
+    const position = teamStanding?.position || 0;
+    const pointsPerRace = racesCompleted > 0 ? points / racesCompleted : 0;
+    
+    // Combine the data into comparable metrics
+    return {
+      position,
+      points,
+      wins,
+      pointsPerRace,
+    };
+  };
+
+  const f1MetricMeta = {
+    position: { label: "Championship Position", invert: true },
+    points: { label: "Championship Points" },
+    wins: { label: "Race Wins (Season)" },
+    pointsPerRace: { label: "Points per Race" },
+  };
+
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
   if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
 
@@ -303,6 +438,7 @@ export default function F1() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
         </div>
@@ -330,7 +466,7 @@ export default function F1() {
               </div>
             )}
           </Panel>
-        ) : (
+        ) : tab === "stats" ? (
           <Panel title="This Season's Constructor Championship Summary">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12 }}>
               <StatCard label="Races completed" value={stats.racesCompleted} sub={`of ${races.length}`} />
@@ -405,6 +541,17 @@ export default function F1() {
                 colorFor={(it)=> `#${it.meta?.team_colour || '666'}`}
               />
             </div>
+          </Panel>
+        ) : (
+          <Panel title="Compare Teams">
+            <CompareTool
+              sport="F1"
+              loadTeams={loadTeamsForCompare}
+              loadTeamStats={loadTeamStatsForCompare}
+              metricMeta={f1MetricMeta}
+              theme="dark"
+              showTeamColorBackground={true}
+            />
           </Panel>
         )}
 
@@ -496,6 +643,9 @@ function RaceItem({ r }) {
 }
 
 function ConstructorRow({ team, meta }) {
+  const logo = getTeamLogo(team, meta);
+  const teamColor = meta?.team_colour || "2a2a2a";
+  
   const RowInner = (
     <div
       style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderBottom: "1px solid #222",
@@ -505,7 +655,29 @@ function ConstructorRow({ team, meta }) {
     >
       <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
                     display: "grid", placeItems: "center", fontSize: 12 }}>{team.position}</div>
-      <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${meta?.team_colour || "2a2a2a"}` }} />
+      
+      {logo ? (
+        <div style={{ 
+          width: 48, 
+          height: 36, 
+          display: "flex", 
+          alignItems: "center", 
+          justifyContent: "center",
+          background: `linear-gradient(135deg, #${teamColor}15 0%, #${teamColor}25 100%)`,
+          border: `1px solid #${teamColor}40`,
+          borderRadius: "6px",
+          padding: "4px"
+        }}>
+          <img
+            src={logo}
+            alt={team.name}
+            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+          />
+        </div>
+      ) : (
+        <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${teamColor}` }} />
+      )}
+      
       <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
         <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {team.name}
