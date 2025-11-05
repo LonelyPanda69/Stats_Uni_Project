@@ -17,6 +17,7 @@ To explore the app immediately, you can log in with the following:
 > The free tier may pause when idle so the first request can take a short time to warm up.
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Render-46E3B7?style=flat-square)](https://group-project-statnerds-1.onrender.com/)
+
 Link incase badge isn't working: https://group-project-statnerds-1.onrender.com/
 Email: `demostatnerds@example.com`  
 Password: `statnerds123`  
