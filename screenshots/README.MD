@@ -2,6 +2,11 @@
 
 Below are screenshots of the StatNerds application.
 
+
+### Home Page  
+General landing page for the application showcasing sports options.  
+![Home Page](./home-page.png)
+
 ---
 
 ### F1 Home  
@@ -32,6 +37,3 @@ NFL comparison page for evaluating teams against each other.
 
 ---
 
-### Home Page  
-General landing page for the application showcasing sports options.  
-![Home Page](./home page.png)
