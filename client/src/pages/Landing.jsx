@@ -31,7 +31,7 @@ function buildTeamPath({ sport, teamId, teamName }) {
     case "nfl":
       return `/nfl/team/${encodeURIComponent(id)}`;
     case "nba":
-      return `/nba/team/${encodeURIComponent(id)}`;
+      return `/nba/${encodeURIComponent(id)}`;
     case "afl":
       return `/afl/team/${encodeURIComponent(id)}`;
     case "f1":
