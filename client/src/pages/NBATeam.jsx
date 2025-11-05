@@ -49,7 +49,9 @@ export default function NBATeam() {
       try {
         setLoading(true);
         console.log("Fetching team:", id, "season:", season);
-        const r = await fetch(getApiUrl(`/api/nba/teams/${id}/summary?season=${season}`));
+        const r = await fetch(
+          getApiUrl(`/api/nba/teams/${id}/summary?season=${season}`)
+        );
         console.log("Response status:", r.status);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const json = await r.json();
@@ -80,7 +82,8 @@ export default function NBATeam() {
   }, [s]);
 
   if (loading) return <div style={{ padding: 24 }}>Loading team…</div>;
-  if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
+  if (err)
+    return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
   if (!team) return <div style={{ padding: 24 }}>Team not found.</div>;
 
   return (
@@ -200,7 +203,9 @@ function HomePanel({ s, record, recent }) {
         }}
       >
         <h3 style={{ marginTop: 0 }}>Recent Games</h3>
-        {recent.length === 0 && <div style={{ opacity: 0.7 }}>No games found.</div>}
+        {recent.length === 0 && (
+          <div style={{ opacity: 0.7 }}>No games found.</div>
+        )}
         {recent.map((g) => (
           <div
             key={g.id}

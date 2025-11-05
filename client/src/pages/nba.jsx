@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
-import CompareTool from "../components/CompareTool.jsx"; // ⬅️ NEW
+import CompareTool from "../components/CompareTool.jsx";
 import { getApiUrl } from "../lib/api.js";
 
-/* Small UI atoms */
+/* Shared UI atoms */
 
 function Panel({ title, children, right }) {
   return (
@@ -25,108 +25,7 @@ function Panel({ title, children, right }) {
   );
 }
 
-function Tile({ label, value, sub }) {
-  return (
-    <div
-      style={{
-        border: "1px solid #262626",
-        background: "#141414",
-        borderRadius: 12,
-        padding: 16,
-        minHeight: 92,
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "center",
-      }}
-    >
-      <div style={{ fontSize: 13, opacity: 0.7, marginBottom: 4 }}>{label}</div>
-      <div style={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>{value}</div>
-      {sub && (
-        <div style={{ marginTop: 6, fontSize: 12, opacity: 0.65 }}>{sub}</div>
-      )}
-    </div>
-  );
-}
-
-function ProgressRow({ label, pct, right }) {
-  return (
-    <div style={{ marginBottom: 8 }}>
-      <div style={{ display: "flex", fontSize: 12, marginBottom: 6 }}>
-        <span style={{ opacity: 0.85 }}>{label}</span>
-        <span style={{ marginLeft: "auto", opacity: 0.7 }}>
-          {right ?? `${Math.round(pct)}%`}
-        </span>
-      </div>
-      <div
-        style={{
-          height: 8,
-          background: "#222",
-          borderRadius: 999,
-          overflow: "hidden",
-        }}
-      >
-        <div
-          style={{
-            width: `${Math.max(0, Math.min(100, pct))}%`,
-            height: "100%",
-            background: "#3a82f7",
-          }}
-        />
-      </div>
-    </div>
-  );
-}
-
-function BarRow({ name, value, max, right }) {
-  const pct = max ? (value / max) * 100 : 0;
-  return (
-    <div style={{ marginBottom: 10 }}>
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div
-            style={{
-              fontSize: 13,
-              whiteSpace: "nowrap",
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-            }}
-          >
-            {name}
-          </div>
-          <div
-            style={{
-              height: 8,
-              background: "#222",
-              borderRadius: 999,
-              overflow: "hidden",
-              marginTop: 6,
-            }}
-          >
-            <div
-              style={{
-                width: `${Math.max(0, Math.min(100, pct))}%`,
-                height: "100%",
-                background: "#4caf50",
-              }}
-            />
-          </div>
-        </div>
-        <div
-          style={{
-            width: 48,
-            textAlign: "right",
-            fontSize: 12,
-            opacity: 0.75,
-          }}
-        >
-          {right ?? value}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* Game & Ladder cards  */
+/*  Cards for Home tab  */
 
 function GameCard({ g }) {
   const hasScore = g.away.score != null && g.home.score != null;
@@ -295,7 +194,12 @@ function GameCard({ g }) {
 
         {hasScore && (
           <div
-            style={{ marginTop: 12, textAlign: "center", fontSize: 12, opacity: 0.6 }}
+            style={{
+              marginTop: 12,
+              textAlign: "center",
+              fontSize: 12,
+              opacity: 0.6,
+            }}
           >
             {new Date(g.date).toLocaleDateString()}
           </div>
@@ -310,7 +214,10 @@ function LadderRow({ idx, team }) {
     ? `${team.standings.wins}-${team.standings.losses}`
     : "—";
   return (
-    <Link to={`/nba/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
+    <Link
+      to={`/nba/${team.id}`}
+      style={{ textDecoration: "none", color: "inherit" }}
+    >
       <div
         style={{
           display: "flex",
@@ -338,21 +245,34 @@ function LadderRow({ idx, team }) {
           {idx}
         </div>
         {team.logo ? (
-          <img src={team.logo} alt="" width={22} height={22} style={{ objectFit: "contain" }} />
+          <img
+            src={team.logo}
+            alt=""
+            width={22}
+            height={22}
+            style={{ objectFit: "contain" }}
+          />
         ) : (
-          <div style={{ width: 22, height: 22, borderRadius: 4, background: "#222" }} />
+          <div
+            style={{
+              width: 22,
+              height: 22,
+              borderRadius: 4,
+              background: "#222",
+            }}
+          />
         )}
         <div style={{ overflow: "hidden", flex: 1 }}>
           <strong style={{ fontSize: 14 }}>{team.name}</strong>
           <div style={{ fontSize: 12, opacity: 0.7 }}>{team.city}</div>
         </div>
-        <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 600 }}>{record}</div>
+        <div style={{ fontSize: 12, opacity: 0.8, fontWeight: 600 }}>
+          {record}
+        </div>
       </div>
     </Link>
   );
 }
-
-/*  News Card */
 
 function NewsCard({ article }) {
   const timeAgo = (date) => {
@@ -418,10 +338,19 @@ function NewsCard({ article }) {
               opacity: 0.7,
             }}
           >
-            <span style={{ fontWeight: 600 }}>{article.source || "Unknown"}</span>
+            <span style={{ fontWeight: 600 }}>
+              {article.source || "Unknown"}
+            </span>
             <span>{timeAgo(article.publishedAt)}</span>
           </div>
-          <h4 style={{ margin: "0 0 8px 0", fontSize: 16, fontWeight: 600, lineHeight: 1.4 }}>
+          <h4
+            style={{
+              margin: "0 0 8px 0",
+              fontSize: 16,
+              fontWeight: 600,
+              lineHeight: 1.4,
+            }}
+          >
             {article.title}
           </h4>
           {article.description && (
@@ -446,7 +375,336 @@ function NewsCard({ article }) {
   );
 }
 
-/* Main */
+/*  Stats tab atoms  */
+
+function BigStat({ label, value, sub }) {
+  return (
+    <div
+      style={{
+        border: "1px solid #2a2a2a",
+        borderRadius: 12,
+        padding: 18,
+        background: "#141414",
+        display: "grid",
+        gap: 6,
+        placeItems: "center",
+        textAlign: "center",
+        minHeight: 94,
+      }}
+    >
+      <div style={{ fontSize: 12, opacity: 0.75 }}>{label}</div>
+      <div style={{ fontSize: 30, fontWeight: 800, lineHeight: 1 }}>
+        {value}
+      </div>
+      {sub ? <div style={{ fontSize: 12, opacity: 0.65 }}>{sub}</div> : null}
+    </div>
+  );
+}
+
+function MiniMeter({ label, right }) {
+  const pct = Math.max(0, Math.min(100, (right ?? 0) * 100));
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "auto 1fr 46px",
+        alignItems: "center",
+        gap: 12,
+        padding: "8px 12px",
+      }}
+    >
+      <div style={{ fontWeight: 700, fontSize: 14 }}>{label}</div>
+      <div
+        style={{
+          height: 8,
+          background: "#222",
+          borderRadius: 999,
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${pct}%`,
+            height: "100%",
+            background:
+              "linear-gradient(90deg, rgba(255,163,26,1) 0%, rgba(255,204,112,1) 100%)",
+          }}
+        />
+      </div>
+      <div style={{ fontSize: 12, opacity: 0.75, textAlign: "right" }}>
+        {Math.round(pct)}%
+      </div>
+    </div>
+  );
+}
+
+function ListRow({ idx, name, value, max, logo, valueFmt = (v) => v }) {
+  const pct = max ? Math.min(100, (value / max) * 100) : 0;
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "28px 28px 1fr 60px",
+        gap: 10,
+        alignItems: "center",
+        padding: "8px 10px",
+        borderRadius: 10,
+        border: "1px solid #232323",
+        background: "#141414",
+      }}
+    >
+      <div
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 8,
+          background: "#1f1f1f",
+          display: "grid",
+          placeItems: "center",
+          fontSize: 12,
+          fontWeight: 700,
+        }}
+      >
+        {idx}
+      </div>
+      {logo ? (
+        <img
+          src={logo}
+          alt=""
+          width={28}
+          height={28}
+          style={{ objectFit: "contain", borderRadius: 6, background: "#111" }}
+        />
+      ) : (
+        <div
+          style={{ width: 28, height: 28, borderRadius: 6, background: "#222" }}
+        />
+      )}
+      <div style={{ minWidth: 0 }}>
+        <div
+          style={{
+            fontSize: 14,
+            whiteSpace: "nowrap",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            marginBottom: 6,
+          }}
+          title={name}
+        >
+          {name}
+        </div>
+        <div
+          style={{
+            height: 10,
+            borderRadius: 999,
+            background: "#222",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              width: `${pct}%`,
+              height: "100%",
+              background:
+                "linear-gradient(90deg, rgba(58,130,247,1) 0%, rgba(94,171,255,1) 100%)",
+            }}
+          />
+        </div>
+      </div>
+      <div
+        style={{
+          textAlign: "right",
+          fontWeight: 700,
+          fontSize: 13,
+          color: "#dfe7ff",
+          background: "#1a2744",
+          border: "1px solid #2f4d87",
+          borderRadius: 999,
+          padding: "4px 10px",
+          justifySelf: "end",
+          minWidth: 46,
+        }}
+      >
+        {valueFmt(value)}
+      </div>
+    </div>
+  );
+}
+
+function NBAStatsOverview({ games, teams }) {
+  // --- Standings helpers ---
+  const withStand = teams.map((t) => ({
+    id: t.id,
+    name: t.name,
+    logo: t.logo,
+    wins: t.standings?.wins || 0,
+    losses: t.standings?.losses || 0,
+    winPct: parseFloat(t.standings?.winPct || t.standings?.winpct || 0) || 0,
+  }));
+
+  // Fallback: estimate finished games from standings
+  const estFinishedFromStandings = Math.round(
+    withStand.reduce((s, t) => s + t.wins + t.losses, 0) / 2
+  );
+
+  const gamesSampled =
+    games.length > 0 ? games.length : estFinishedFromStandings;
+
+  // Points Spread Index needs actual game totals. If there is none then it will be blank
+  const totals = games.map((g) => (g.home.score || 0) + (g.away.score || 0));
+  const mean = totals.length
+    ? totals.reduce((a, b) => a + b, 0) / totals.length
+    : 0;
+  const std =
+    totals.length > 0
+      ? Math.sqrt(
+          totals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / totals.length
+        )
+      : 0;
+  const psi = totals.length ? std / mean : null;
+
+  const byWins = [...withStand].sort((a, b) => b.wins - a.wins);
+  const byWinPct = [...withStand].sort((a, b) => b.winPct - a.winPct);
+
+  const totalWinsAll = byWins.reduce((s, t) => s + t.wins, 0) || 1;
+  const share1 = byWins[0] ? byWins[0].wins / totalWinsAll : 0;
+  const share2 = byWins[1]
+    ? (byWins[0].wins + byWins[1].wins) / totalWinsAll
+    : share1;
+  const share3 = byWins[2]
+    ? (byWins[0].wins + byWins[1].wins + byWins[2].wins) / totalWinsAll
+    : share2;
+
+  const winGap =
+    byWins.length >= 2
+      ? Math.max(0, (byWins[0].wins || 0) - (byWins[1].wins || 0))
+      : "—";
+
+  const leftTop = byWinPct.slice(0, 5);
+  const rightAll = byWins;
+  const maxLeft = leftTop[0]?.winPct || 1;
+  const maxRight = rightAll[0]?.wins || 1;
+
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <div
+        style={{
+          textAlign: "center",
+          fontWeight: 700,
+          letterSpacing: 0.3,
+          opacity: 0.9,
+        }}
+      >
+        This Season’s NBA Summary
+      </div>
+
+      {/* Tiles */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gap: 12,
+        }}
+      >
+        <BigStat
+          label="Games sampled"
+          value={String(gamesSampled)}
+          sub="Finals ingested"
+        />
+        <BigStat
+          label="Total Teams"
+          value={teams.length}
+          sub="Total number of NBA teams"
+        />
+        <BigStat
+          label="Win gap (Top 2)"
+          value={winGap}
+          sub={`${byWins[0]?.name ?? "—"} vs ${byWins[1]?.name ?? "—"}`}
+        />
+      </div>
+
+      {/* Field Distribution meters */}
+      <div
+        style={{
+          border: "1px solid #2a2a2a",
+          borderRadius: 12,
+          background: "#141414",
+          padding: "10px 12px",
+        }}
+      >
+        <div
+          style={{
+            fontSize: 12,
+            opacity: 0.7,
+            marginBottom: 8,
+            textAlign: "center",
+          }}
+        >
+          Field Distribution: Top 1 / Top 2 / Top 3 (share of total wins)
+        </div>
+        <MiniMeter label={`Top 1 • ${byWins[0]?.name ?? "—"}`} right={share1} />
+        <MiniMeter
+          label={`Top 2 • ${
+            [byWins[0]?.name, byWins[1]?.name].filter(Boolean).join(" + ") ||
+            "—"
+          }`}
+          right={share2}
+        />
+        <MiniMeter
+          label={`Top 3 • ${
+            [byWins[0]?.name, byWins[1]?.name, byWins[2]?.name]
+              .filter(Boolean)
+              .join(", ") || "—"
+          }`}
+          right={share3}
+        />
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <Panel
+          title="Win % — Top 5"
+          right={
+            <div style={{ fontSize: 12, opacity: 0.7 }}>Higher is better</div>
+          }
+        >
+          <div style={{ display: "grid", gap: 8 }}>
+            {leftTop.map((t, i) => (
+              <ListRow
+                key={t.id}
+                idx={i + 1}
+                name={t.name}
+                logo={t.logo}
+                value={t.winPct * 100}
+                max={maxLeft * 100}
+                valueFmt={(v) => `${v.toFixed(1)}%`}
+              />
+            ))}
+          </div>
+        </Panel>
+
+        <Panel
+          title="Wins by team"
+          right={<div style={{ fontSize: 12, opacity: 0.7 }}>Season total</div>}
+        >
+          <div style={{ display: "grid", gap: 8 }}>
+            {rightAll.map((t, i) => (
+              <ListRow
+                key={t.id}
+                idx={i + 1}
+                name={t.name}
+                logo={t.logo}
+                value={t.wins}
+                max={maxRight}
+              />
+            ))}
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
+
+/*  Main */
 
 export default function NBA() {
   const [tab, setTab] = useState("home");
@@ -457,9 +715,8 @@ export default function NBA() {
   const [newsLoading, setNewsLoading] = useState(true);
   const [err, setErr] = useState("");
 
-  const currentSeason = 2021;
+  const currentSeason = 2025;
 
-  // Fetch data
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -469,7 +726,11 @@ export default function NBA() {
 
         const [tRes, sRes] = await Promise.all([
           fetch(getApiUrl(`/api/nba/teams`)),
-          fetch(getApiUrl(`/api/nba/standings?season=${currentSeason}&league=standard`)),
+          fetch(
+            getApiUrl(
+              `/api/nba/standings?season=${currentSeason}&league=standard`
+            )
+          ),
         ]);
 
         if (!tRes.ok) throw new Error(`Teams API returned ${tRes.status}`);
@@ -477,9 +738,10 @@ export default function NBA() {
         const sJson = await sRes.json();
 
         const gRes = await fetch(
-          getApiUrl(`/api/nba/games?season=${currentSeason}&league=standard&onlyFinal=true`)
+          getApiUrl(
+            `/api/nba/games?season=${currentSeason}&league=standard&onlyFinal=true`
+          )
         );
-
         const gJson = await gRes.json();
         if (!alive) return;
 
@@ -506,8 +768,7 @@ export default function NBA() {
 
         const completedGames = allGames
           .filter((g) => g.away.score != null && g.home.score != null)
-          .sort((a, b) => new Date(b.date) - new Date(a.date))
-          .slice(0, 20);
+          .sort((a, b) => new Date(b.date) - new Date(a.date));
 
         const standings = sJson.response || [];
         const standingsMap = {};
@@ -537,9 +798,8 @@ export default function NBA() {
           }));
 
         const sorted = [...nbaTeams].sort((a, b) => {
-          if (a.conference !== b.conference) {
+          if (a.conference !== b.conference)
             return a.conference === "East" ? -1 : 1;
-          }
           return (
             (a.standings?.conferenceRank || 999) -
             (b.standings?.conferenceRank || 999)
@@ -559,7 +819,6 @@ export default function NBA() {
     };
   }, []);
 
-  // News
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -580,141 +839,114 @@ export default function NBA() {
     };
   }, []);
 
-  /* ---------- CompareTool data sources ---------- */
+  /* CompareTool data sources */
+
   const loadTeamsForCompare = async () => {
-    try {
-      const res = await fetch(getApiUrl("/api/nba/teams"));
-      if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
-      const data = await res.json();
-
-      const teamsList = data?.teams || [];
-
-      return teamsList.map(t => ({
-        id: String(t.id),
-        name: t.name,
-        displayName: t.name,
-        city: t.city,
-        logo: t.logo,
-        code: t.code,
-        conference: t.conference,
-        division: t.division,
-      }));
-    } catch (error) {
-      console.error("Error loading teams for compare:", error);
-      throw error;
-    }
+    const res = await fetch(getApiUrl("/api/nba/teams"));
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const teamsList = data?.teams || [];
+    return teamsList.map((t) => ({
+      id: String(t.id),
+      name: t.name,
+      displayName: t.name,
+      city: t.city,
+      logo: t.logo,
+      code: t.code,
+      conference: t.conference,
+      division: t.division,
+    }));
   };
 
   const loadTeamStatsForCompare = async (teamId) => {
-    if (!teamId) {
-      console.warn("loadTeamStatsForCompare called with undefined teamId");
-      return null;
-    }
-
-    console.log(`[Compare] Loading data for team ${teamId}, season ${currentSeason}`);
-
-    try {
-      const res = await fetch(getApiUrl(`/api/nba/teams/${teamId}/summary?season=${currentSeason}`));
-
-      // Handles 404 error
-      if (res.status === 404) {
-        console.warn(`[Compare] No data found for team ${teamId} in season ${currentSeason}`);
-        return {
-          wins: 0, losses: 0, winPct: 0, conferenceRank: 0, divisionRank: 0,
-          points: 0, assists: 0, rebounds: 0, fgp: 0, tpp: 0, ftp: 0,
-          steals: 0, blocks: 0, turnovers: 0, fastBreakPoints: 0,
-          pointsInPaint: 0, secondChancePoints: 0,
-        };
-      }
-
-      if (!res.ok) {
-        console.error(`[Compare] Failed to fetch: ${res.status}`);
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      const json = await res.json();
-      console.log(`[Compare] API Response:`, json);
-
-      const stats = json?.stats || {};
-      const standings = json?.standings || {};
-
-      // Return both stats (per-game averages) and standings
-      const result = {
-        // Season Record
-        wins: standings.wins ?? 0,
-        losses: standings.losses ?? 0,
-        winPct: standings.winPct ? Number(standings.winPct) * 100 : 0,
-        conferenceRank: standings.conferenceRank ?? 0,
-        divisionRank: standings.divisionRank ?? 0,
-
-        // Team Statistics
-        points: stats.points ? Number(stats.points) : 0,
-        assists: stats.assists ? Number(stats.assists) : 0,
-        rebounds: stats.rebounds ? Number(stats.rebounds) : 0,
-        fgp: stats.fgp ? Number(stats.fgp) : 0,
-        tpp: stats.tpp ? Number(stats.tpp) : 0,
-        ftp: stats.ftp ? Number(stats.ftp) : 0,
-        steals: stats.steals ? Number(stats.steals) : 0,
-        blocks: stats.blocks ? Number(stats.blocks) : 0,
-        turnovers: stats.turnovers ? Number(stats.turnovers) : 0,
-        fastBreakPoints: stats.fastBreakPoints ? Number(stats.fastBreakPoints) : 0,
-        pointsInPaint: stats.pointsInPaint ? Number(stats.pointsInPaint) : 0,
-        secondChancePoints: stats.secondChancePoints ? Number(stats.secondChancePoints) : 0,
-      };
-
-      console.log(`[Compare] Returning data:`, result);
-      return result;
-    } catch (error) {
-      console.error(`[Compare] Error loading team ${teamId}:`, error);
+    if (!teamId) return null;
+    const res = await fetch(
+      getApiUrl(`/api/nba/teams/${teamId}/summary?season=${currentSeason}`)
+    );
+    if (res.status === 404) {
       return {
-        wins: 0, losses: 0, winPct: 0, conferenceRank: 0, divisionRank: 0,
-        points: 0, assists: 0, rebounds: 0, fgp: 0, tpp: 0, ftp: 0,
-        steals: 0, blocks: 0, turnovers: 0, fastBreakPoints: 0,
-        pointsInPaint: 0, secondChancePoints: 0,
+        wins: 0,
+        losses: 0,
+        winPct: 0,
+        conferenceRank: 0,
+        divisionRank: 0,
+        points: 0,
+        assists: 0,
+        rebounds: 0,
+        fgp: 0,
+        tpp: 0,
+        ftp: 0,
+        steals: 0,
+        blocks: 0,
+        turnovers: 0,
+        fastBreakPoints: 0,
+        pointsInPaint: 0,
+        secondChancePoints: 0,
       };
     }
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+
+    const stats = json?.stats || {};
+    const standings = json?.standings || {};
+
+    return {
+      wins: standings.wins ?? 0,
+      losses: standings.losses ?? 0,
+      winPct: standings.winPct ? Number(standings.winPct) * 100 : 0,
+      conferenceRank: standings.conferenceRank ?? 0,
+      divisionRank: standings.divisionRank ?? 0,
+
+      points: stats.points ? Number(stats.points) : 0,
+      assists: stats.assists ? Number(stats.assists) : 0,
+      rebounds: stats.rebounds ? Number(stats.rebounds) : 0,
+      fgp: stats.fgp ? Number(stats.fgp) : 0,
+      tpp: stats.tpp ? Number(stats.tpp) : 0,
+      ftp: stats.ftp ? Number(stats.ftp) : 0,
+      steals: stats.steals ? Number(stats.steals) : 0,
+      blocks: stats.blocks ? Number(stats.blocks) : 0,
+      turnovers: stats.turnovers ? Number(stats.turnovers) : 0,
+      fastBreakPoints: stats.fastBreakPoints
+        ? Number(stats.fastBreakPoints)
+        : 0,
+      pointsInPaint: stats.pointsInPaint ? Number(stats.pointsInPaint) : 0,
+      secondChancePoints: stats.secondChancePoints
+        ? Number(stats.secondChancePoints)
+        : 0,
+    };
   };
 
-  // Custom formatters
-  const formatDecimal = (val) => {
-    if (val == null || isNaN(val)) return '—';
-    return Number(val).toFixed(1);
-  };
-
-  const formatPercent = (val) => {
-    if (val == null || isNaN(val)) return '—';
-    return Number(val).toFixed(1) + '%';
-  };
-
-  const formatWhole = (val) => {
-    if (val == null || isNaN(val)) return '—';
-    return Math.round(Number(val));
-  };
+  // Compare metric meta
+  const formatDecimal = (val) =>
+    val == null || isNaN(val) ? "—" : Number(val).toFixed(1);
+  const formatPercent = (val) =>
+    val == null || isNaN(val) ? "—" : Number(val).toFixed(1) + "%";
+  const formatWhole = (val) =>
+    val == null || isNaN(val) ? "—" : Math.round(Number(val));
 
   const nbaMetricMeta = {
-    // Season Record 
     wins: { label: "Wins", fmt: formatWhole },
     losses: { label: "Losses", fmt: formatWhole, invert: true },
     winPct: { label: "Win Percentage", fmt: formatPercent },
-    conferenceRank: { label: "Conference Rank", fmt: formatWhole, invert: true },
+    conferenceRank: {
+      label: "Conference Rank",
+      fmt: formatWhole,
+      invert: true,
+    },
     divisionRank: { label: "Division Rank", fmt: formatWhole, invert: true },
-
-    // Offensive Stats
     points: { label: "Points per Game", fmt: formatDecimal },
     assists: { label: "Assists per Game", fmt: formatDecimal },
     rebounds: { label: "Rebounds per Game", fmt: formatDecimal },
-
-    // Shooting Percentages
     fgp: { label: "Field Goal %", fmt: formatPercent },
     tpp: { label: "Three-Point %", fmt: formatPercent },
     ftp: { label: "Free Throw %", fmt: formatPercent },
-
-    // Defensive Stats
     steals: { label: "Steals per Game", fmt: formatDecimal },
     blocks: { label: "Blocks per Game", fmt: formatDecimal },
-    turnovers: { label: "Turnovers per Game", fmt: formatDecimal, invert: true },
-
-    // Advanced Stats
+    turnovers: {
+      label: "Turnovers per Game",
+      fmt: formatDecimal,
+      invert: true,
+    },
     fastBreakPoints: { label: "Fast Break Points", fmt: formatDecimal },
     pointsInPaint: { label: "Points in the Paint", fmt: formatDecimal },
     secondChancePoints: { label: "Second Chance Points", fmt: formatDecimal },
@@ -754,53 +986,6 @@ export default function NBA() {
     );
   }
 
-  const totalGames = games.length;
-  const totals = games.map((g) => (g.home.score || 0) + (g.away.score || 0));
-  const totalPoints = totals.reduce((a, b) => a + b, 0);
-  const avgPoints = totalGames > 0 ? totalPoints / totalGames : 0;
-
-  const mean = avgPoints || 0;
-  const variance =
-    totalGames > 0
-      ? totals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / totalGames
-      : 0;
-  const std = Math.sqrt(variance);
-  const pointsSpreadIdx = mean ? (std / mean).toFixed(2) : "0.00";
-
-  const highestGame = totals.length ? Math.max(...totals) : 0;
-  const biggestMargin = games.length
-    ? Math.max(
-      ...games.map((g) =>
-        Math.abs((g.home.score || 0) - (g.away.score || 0))
-      )
-    )
-    : 0;
-
-  const homeWins = games.filter(
-    (g) => (g.home.score || 0) > (g.away.score || 0)
-  ).length;
-  const awayWins = games.filter(
-    (g) => (g.away.score || 0) > (g.home.score || 0)
-  ).length;
-  const otGames = games.filter((g) => /OT/i.test(g.status || "")).length;
-
-  const teamsByWins = [...teams].sort(
-    (a, b) => (b.standings?.wins || 0) - (a.standings?.wins || 0)
-  );
-  const gap =
-    teamsByWins.length >= 2
-      ? Math.abs(
-        (teamsByWins[0].standings?.wins || 0) -
-        (teamsByWins[1].standings?.wins || 0)
-      )
-      : 0;
-
-  const winsChart = teamsByWins.slice(0, 8).map((t) => ({
-    name: t.name,
-    wins: t.standings?.wins || 0,
-  }));
-  const maxWins = winsChart.length ? winsChart[0].wins : 0;
-
   const eastTeams = teams.filter((t) => t.conference === "East");
   const westTeams = teams.filter((t) => t.conference === "West");
 
@@ -816,7 +1001,14 @@ export default function NBA() {
           marginBottom: 20,
         }}
       >
-        <h1 style={{ margin: 0, fontSize: 36, letterSpacing: 1, textTransform: "uppercase" }}>
+        <h1
+          style={{
+            margin: 0,
+            fontSize: 36,
+            letterSpacing: 1,
+            textTransform: "uppercase",
+          }}
+        >
           NBA
         </h1>
         <div style={{ marginTop: 8 }}>
@@ -830,10 +1022,12 @@ export default function NBA() {
             ]}
           />
         </div>
-        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>Season {2025}</div>
+        <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>
+          Season {2025}
+        </div>
       </div>
 
-      {/* Three-column layout*/}
+      {/* Layouts */}
       {tab === "compare" ? (
         <div style={{ maxWidth: 1200, margin: "0 auto" }}>
           <Panel title="Compare NBA Teams">
@@ -844,12 +1038,20 @@ export default function NBA() {
               metricMeta={nbaMetricMeta}
             />
             <div style={{ marginTop: 8, fontSize: 12, opacity: 0.65 }}>
-              Comparing stats for the NBA season. Teams showing all zeros did not play in this season (expansion teams, relocated teams, or inactive franchises).
+              Comparing stats for the NBA season. Teams showing all zeros did
+              not play in this season.
             </div>
           </Panel>
         </div>
       ) : (
-        <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "300px 1fr 320px",
+            gap: 16,
+          }}
+        >
+          {/* Left column: Recent games */}
           <div>
             <Panel title="Recent Games">
               {games.length === 0 ? (
@@ -866,12 +1068,14 @@ export default function NBA() {
             </Panel>
           </div>
 
-          {/* Center – Home or Stats */}
+          {/* Center column: Home or Stats */}
           <div>
             {tab === "home" ? (
               <Panel title="NBA News & Highlights">
                 {newsLoading ? (
-                  <div style={{ padding: 20, textAlign: "center", opacity: 0.7 }}>
+                  <div
+                    style={{ padding: 20, textAlign: "center", opacity: 0.7 }}
+                  >
                     Loading news...
                   </div>
                 ) : news.length === 0 ? (
@@ -901,22 +1105,19 @@ export default function NBA() {
                 )}
               </Panel>
             ) : (
-              <Panel title="Wins by team — Top 8">
-                {winsChart.map((t) => (
-                  <BarRow key={t.name} name={t.name} value={t.wins} max={maxWins} />
-                ))}
+              <Panel title="Season 2025">
+                <NBAStatsOverview games={games} teams={teams} />
               </Panel>
             )}
           </div>
 
-          {/* Right side – Standings by conference */}
+          {/* Right column: Leaderboards */}
           <div>
-            <Panel title="Standings">
+            <Panel title="Leaderboard">
               {teams.length === 0 ? (
                 <div style={{ opacity: 0.7 }}>No teams loaded</div>
               ) : (
                 <div style={{ paddingRight: 4 }}>
-                  {/* Eastern */}
                   <div style={{ marginBottom: 16 }}>
                     <div
                       style={{
@@ -935,7 +1136,6 @@ export default function NBA() {
                     ))}
                   </div>
 
-                  {/* Western */}
                   <div>
                     <div
                       style={{
