@@ -30,5 +30,8 @@ Main Functions that was Implemented:
     - Multi-League Support: Tabs for NBA, NFL, AFL, and F1, each with its own leaderboard and stats for their respective sport.
     - Leaderboard Component: This will be always be located on the right side of the page wher it lists top-performing teams for each league. This list will include the team name, ranking, score and a clickale access to the team's details.
     - Team Comparison Page: Users will be able to select two teams with the sport and compare them side-by-side highlighting different metrics (wins, losses, average score). 
-    - Recent Games Section: This displayed the last few matches for the selected teams and is fetched via API calls
+    - Recent Games Section: This displayed the last few matches for the selected teams and is fetched via API calls.
     - Segmented Toggle UI: A custom-built toggle component that switches between "Stats" and "Games" and "views.ustom-built toggle component to switch between "Stats" and "Games" views.
+    - Routing and Linking: Each of the team name in the Nav will link to a dedicated team page that is done via React Router.
+    - Responsive Design: This design was tested on a ipad, phone, computer and laptop.
+  
