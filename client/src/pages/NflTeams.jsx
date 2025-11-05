@@ -566,7 +566,7 @@ export default function NFLTeams() {
   useEffect(() => {
     (async () => {
       const r = await fetch(
-        `/api/nfl/league-stats?year=${new Date().getFullYear()}`
+        getApiUrl(`/api/nfl/league-stats?year=${new Date().getFullYear()}`)
       );
       if (r.ok) setLeague(await r.json());
     })();
@@ -625,7 +625,7 @@ export default function NFLTeams() {
   const loadTeamStatsForCompare = async (id) => {
     const year = new Date().getFullYear(); // align with team page behaviour
     const res = await fetch(
-      `/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${year}`
+      getApiUrl(`/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${year}`)
     );
     if (!res.ok) throw new Error(`stats HTTP ${res.status}`);
     const json = await res.json();
