@@ -240,7 +240,7 @@ export default function Landing() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch("/api/news");
+        const res = await fetch(getApiUrl("/api/news"));
         const data = res.ok ? await res.json() : { articles: [] };
         if (!alive) return;
         setArticles(data.articles || []);
@@ -315,7 +315,7 @@ export default function Landing() {
       try {
         setLeagueErr("");
         const r = await fetch(
-          `/api/nfl/league-stats?year=${new Date().getFullYear()}`
+          getApiUrl(`/api/nfl/league-stats?year=${new Date().getFullYear()}`)
         );
         if (!r.ok) throw new Error(`league-stats HTTP ${r.status}`);
         const j = await r.json();
@@ -334,7 +334,7 @@ export default function Landing() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch(`/api/nfl/teams`);
+        const r = await fetch(getApiUrl(`/api/nfl/teams`));
         if (!r.ok) throw new Error(`teams HTTP ${r.status}`);
         const j = await r.json();
         const m = {};
@@ -411,7 +411,7 @@ export default function Landing() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch(`/api/f1/races?season=current`);
+        const r = await fetch(getApiUrl(`/api/f1/races?season=current`));
         if (!r.ok) throw new Error(`f1 races HTTP ${r.status}`);
         const j = await r.json();
         const races = Array.isArray(j?.races)
@@ -454,7 +454,7 @@ export default function Landing() {
     let alive = true;
     (async () => {
       try {
-        const r = await fetch(`/api/f1/teams`);
+        const r = await fetch(getApiUrl(`/api/f1/teams`));
         if (!r.ok) throw new Error(`f1 teams HTTP ${r.status}`);
         const j = await r.json();
         const metaTeams = Array.isArray(j?.teams)
@@ -513,7 +513,7 @@ export default function Landing() {
 
     (async () => {
       try {
-        const r = await fetch(`/api/f1/constructor-standings?season=current`);
+        const r = await fetch(getApiUrl(`/api/f1/constructor-standings?season=current`));
         if (!r.ok) throw new Error(`f1 constructor-standings HTTP ${r.status}`);
         const j = await r.json();
 
