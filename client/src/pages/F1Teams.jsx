@@ -473,46 +473,25 @@ export default function F1() {
               <StatCard label="Points Spread Index" value={stats.cv ? stats.cv.toFixed(2) : '0.00'} sub="StdDev / Mean" tooltip="Coefficient of Variation of team points. Higher = more spread; lower = more even field." />
               <StatCard label="Championship Gap (Pts)" value={`${stats.p1p2Gap} pts`} sub={`${stats.top1?.name || ''} vs ${stats.top2?.name || ''}`} />
 
-              {/* Field Distribution: combined Top1/Top2/Top3 shares */}
+              {/* Leader Dominance */}
               <div style={{ gridColumn: '1 / -1', border: '1px solid #2a2a2a', borderRadius: 12, padding: 12, background: '#141414' }}>
-                <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>Field Distribution: Top 1 / Top 2 / Top 3 (%)</div>
-                <div style={{ display: 'grid', gap: 8 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ minWidth: 56 }}>Top 1</strong>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <div style={{ fontSize: 13 }}>{stats.top1?.name || '—'}</div>
-                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop1 * 100)}%</div>
-                      </div>
-                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
-                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop1*100)).toFixed(1)}%`, background: `#${matchTeamMeta(stats.top1 || {}, teamsMeta)?.team_colour || '666'}` }} />
-                      </div>
+                <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 6 }}>Leader Dominance</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                      <strong style={{ fontSize: 14 }}>{stats.top1?.name || '—'}</strong>
+                      <span style={{ fontSize: 14, opacity: 0.9 }}>{Math.round(stats.sTop1 * 100)}% of total points</span>
                     </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ minWidth: 56 }}>Top 2</strong>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <div style={{ fontSize: 13 }}>{[stats.top1?.name, stats.top2?.name].filter(Boolean).join(' + ') || '—'}</div>
-                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop2 * 100)}%</div>
-                      </div>
-                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
-                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop2*100)).toFixed(1)}%`, background: '#5a87fa' }} />
-                      </div>
+                    <div style={{ height: 8, background: '#222', borderRadius: 6, overflow: 'hidden' }}>
+                      <div style={{ 
+                        height: '100%', 
+                        width: `${Math.max(0, Math.min(100, stats.sTop1*100)).toFixed(1)}%`, 
+                        background: `#${matchTeamMeta(stats.top1 || {}, teamsMeta)?.team_colour || '8ab4f8'}`,
+                        transition: 'width 0.3s ease'
+                      }} />
                     </div>
-                  </div>
-
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <strong style={{ minWidth: 56 }}>Top 3</strong>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <div style={{ fontSize: 13 }}>{[stats.top1?.name, stats.top2?.name, stats.top3?.name].filter(Boolean).join(', ') || '—'}</div>
-                        <div style={{ marginLeft: 'auto', fontSize: 13 }}>{Math.round(stats.sTop3 * 100)}%</div>
-                      </div>
-                      <div style={{ height: 6, background: '#222', borderRadius: 4, overflow: 'hidden', marginTop: 4 }}>
-                        <div style={{ height: '100%', width: `${Math.max(0, Math.min(100, stats.sTop3*100)).toFixed(1)}%`, background: '#9b59b6' }} />
-                      </div>
+                    <div style={{ fontSize: 11, opacity: 0.6, marginTop: 6 }}>
+                      {stats.top1?.points || 0} pts · {stats.top1?.wins || 0} wins · {stats.racesCompleted > 0 ? ((stats.top1?.points || 0) / stats.racesCompleted).toFixed(1) : '0'} pts/race
                     </div>
                   </div>
                 </div>
