@@ -48,6 +48,7 @@ export default function CompareTool({
   metricMeta = {}, // { key: {label, fmt, invert} }
   initialTeamA,
   initialTeamB,
+  showTeamColorBackground = false,
 }) {
   const [teams, setTeams] = useState([]);
   const [teamA, setTeamA] = useState(initialTeamA || "");
@@ -263,6 +264,7 @@ export default function CompareTool({
                   loading={loading && !statsA}
                   subtitle="Team A"
                   align="middle"
+                  showTeamColorBackground={showTeamColorBackground}
                 />
               </th>
               <th className="px-3 py-2 w-2/5">
@@ -271,6 +273,7 @@ export default function CompareTool({
                   loading={loading && !statsB}
                   subtitle="Team B"
                   align="middle"
+                  showTeamColorBackground={showTeamColorBackground}
                 />
               </th>
             </tr>
@@ -362,6 +365,7 @@ CompareTool.propTypes = {
   metricMeta: PropTypes.object,
   initialTeamA: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   initialTeamB: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  showTeamColorBackground: PropTypes.bool,
 };
 
 // --- subcomponents -----------------------------------------------------------
@@ -389,7 +393,14 @@ function TeamSelect({ teams, value, onChange, label }) {
   );
 }
 
-function TeamCard({ team, subtitle, loading, align = "left" }) {
+function TeamCard({ team, subtitle, loading, align = "left", showTeamColorBackground = false }) {
+  const logoStyle = (showTeamColorBackground && team?.color) ? {
+    background: `linear-gradient(135deg, ${team.color}15 0%, ${team.color}25 100%)`,
+    border: `1px solid ${team.color}40`,
+    borderRadius: '8px',
+    padding: '8px'
+  } : {};
+  
   return (
     <div className="p-4 border-b border-[var(--line)]">
       <div className="text-xs text-[var(--muted)] mb-2 text-center">
@@ -397,13 +408,15 @@ function TeamCard({ team, subtitle, loading, align = "left" }) {
       </div>
       <div className="flex items-center justify-center gap-3">
         {team?.logo ? (
-          <img
-            src={team.logo}
-            alt="logo"
-            className="w-10 h-10 object-contain"
-          />
+          <div style={logoStyle}>
+            <img
+              src={team.logo}
+              alt="logo"
+              className="w-20 h-16 object-contain"
+            />
+          </div>
         ) : (
-          <div className="w-10 h-10 bg-[var(--panel)] flex items-center justify-center">
+          <div className="w-20 h-16 bg-[var(--panel)] flex items-center justify-center">
             {loading ? (
               <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[var(--brand)]"></div>
             ) : (

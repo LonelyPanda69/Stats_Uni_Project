@@ -4,6 +4,45 @@ import SegmentedToggle from "../components/SegmentedToggle";
 import CompareTool from "../components/CompareTool";
 import { getApiUrl } from "../lib/api.js";
 
+// Team logo mapping
+const TEAM_LOGOS = {
+  ferrari: "https://upload.wikimedia.org/wikipedia/fr/c/c0/Scuderia_Ferrari_Logo.svg",
+  mclaren: "https://upload.wikimedia.org/wikipedia/en/6/66/McLaren_Racing_logo.svg",
+  mercedes: "https://upload.wikimedia.org/wikipedia/commons/2/21/Mercedes-Benz_in_Formula_One_logo.svg",
+  red_bull: "https://upload.wikimedia.org/wikipedia/en/4/44/Red_bull_racing.png",
+  rb: "https://upload.wikimedia.org/wikipedia/en/2/2b/VCARB_F1_logo.svg",
+  williams: "https://upload.wikimedia.org/wikipedia/en/d/d9/Atlassian_Williams_Racing_2025.svg",
+  aston_martin: "https://upload.wikimedia.org/wikipedia/en/1/15/Aston_Martin_Aramco_2024_logo.png",
+  haas: "https://upload.wikimedia.org/wikipedia/commons/9/92/MoneyGram_Haas_F1_Team_Logo.svg",
+  sauber: "https://upload.wikimedia.org/wikipedia/commons/d/de/2023_Stake_F1_Team_Kick_Sauber_logo.png",
+  alpine: "https://upload.wikimedia.org/wikipedia/commons/2/24/Logo_of_alpine_f1_team_2022.png",
+};
+
+function getTeamLogo(team, meta) {
+  const id = String(team?.constructorId || "").toLowerCase();
+  if (TEAM_LOGOS[id]) return TEAM_LOGOS[id];
+  
+  const metaId = String(meta?.id || "").toLowerCase();
+  if (TEAM_LOGOS[metaId]) return TEAM_LOGOS[metaId];
+  
+  const name = String(team?.name || "").toLowerCase();
+  for (const [key, logo] of Object.entries(TEAM_LOGOS)) {
+    const keywords = key.replace(/_/g, " ");
+    if (name.includes(keywords) || keywords.includes(name)) {
+      return logo;
+    }
+  }
+  
+  if (name.includes("racing bulls") || name.includes("vcarb") || name.includes("rb f1")) {
+    return TEAM_LOGOS.rb;
+  }
+  if (name.includes("kick") || name.includes("stake")) {
+    return TEAM_LOGOS.sauber;
+  }
+  
+  return null;
+}
+
 function Panel({ title, children }) {
   return (
     <section style={{ border: "1px solid #2a2a2a", borderRadius: 12, padding: 16, background: "#151515" }}>
@@ -14,6 +53,9 @@ function Panel({ title, children }) {
 }
 
 function LadderRow({ idx, team }) {
+  const logo = getTeamLogo(team, team);
+  const teamColor = team.team_colour || "2a2a2a";
+  
   return (
     <Link to={`/f1/team/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div
@@ -24,7 +66,29 @@ function LadderRow({ idx, team }) {
       >
         <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
                       display: "grid", placeItems: "center", fontSize: 12 }}>{idx}</div>
-        <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${team.team_colour || "444"}` }} />
+        
+        {logo ? (
+          <div style={{ 
+            width: 48, 
+            height: 36, 
+            display: "flex", 
+            alignItems: "center", 
+            justifyContent: "center",
+            background: `linear-gradient(135deg, #${teamColor}15 0%, #${teamColor}25 100%)`,
+            border: `1px solid #${teamColor}40`,
+            borderRadius: "6px",
+            padding: "4px"
+          }}>
+            <img
+              src={logo}
+              alt={team.name}
+              style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+            />
+          </div>
+        ) : (
+          <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${teamColor}` }} />
+        )}
+        
         <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
           <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {team.name}
@@ -299,7 +363,7 @@ export default function F1() {
     return teams.map(t => ({
       id: t.id,
       name: t.name,
-      logo: t.logo,
+      logo: getTeamLogo({ name: t.name, constructorId: t.id }, t) || t.logo,
       displayName: t.name,
       color: t.team_colour ? `#${t.team_colour}` : null,
     }));
@@ -486,6 +550,7 @@ export default function F1() {
               loadTeamStats={loadTeamStatsForCompare}
               metricMeta={f1MetricMeta}
               theme="dark"
+              showTeamColorBackground={true}
             />
           </Panel>
         )}
@@ -578,6 +643,9 @@ function RaceItem({ r }) {
 }
 
 function ConstructorRow({ team, meta }) {
+  const logo = getTeamLogo(team, meta);
+  const teamColor = meta?.team_colour || "2a2a2a";
+  
   const RowInner = (
     <div
       style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 10px", borderBottom: "1px solid #222",
@@ -587,7 +655,29 @@ function ConstructorRow({ team, meta }) {
     >
       <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222",
                     display: "grid", placeItems: "center", fontSize: 12 }}>{team.position}</div>
-      <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${meta?.team_colour || "2a2a2a"}` }} />
+      
+      {logo ? (
+        <div style={{ 
+          width: 48, 
+          height: 36, 
+          display: "flex", 
+          alignItems: "center", 
+          justifyContent: "center",
+          background: `linear-gradient(135deg, #${teamColor}15 0%, #${teamColor}25 100%)`,
+          border: `1px solid #${teamColor}40`,
+          borderRadius: "6px",
+          padding: "4px"
+        }}>
+          <img
+            src={logo}
+            alt={team.name}
+            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+          />
+        </div>
+      ) : (
+        <div style={{ width: 22, height: 22, borderRadius: 11, background: `#${teamColor}` }} />
+      )}
+      
       <div style={{ minWidth: 0, flex: 1, textAlign: "center" }}>
         <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {team.name}
