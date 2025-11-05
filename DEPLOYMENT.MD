@@ -2,7 +2,14 @@
 
 > Live site was deployed using [Render](https://render.com/), and can be found at:
 >
-> https://group-project-statnerds-1.onrender.com/
+> > https://group-project-statnerds-1.onrender.com/
+>
+> 
+>
+> Demo Account:
+>
+> > Email: demostatnerds@example.com  
+> > Password: statnerds123  
 
 ## Building and Running the Application Locally
 
