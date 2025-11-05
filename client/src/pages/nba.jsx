@@ -468,8 +468,8 @@ export default function NBA() {
         setErr("");
 
         const [tRes, sRes] = await Promise.all([
-          fetch(`/api/nba/teams`),
-          fetch(`/api/nba/standings?season=${currentSeason}&league=standard`),
+          fetch(getApiUrl(`/api/nba/teams`)),
+          fetch(getApiUrl(`/api/nba/standings?season=${currentSeason}&league=standard`)),
         ]);
 
         if (!tRes.ok) throw new Error(`Teams API returned ${tRes.status}`);
@@ -477,7 +477,7 @@ export default function NBA() {
         const sJson = await sRes.json();
 
         const gRes = await fetch(
-          `/api/nba/games?season=${currentSeason}&league=standard&onlyFinal=true`
+          getApiUrl(`/api/nba/games?season=${currentSeason}&league=standard&onlyFinal=true`)
         );
 
         const gJson = await gRes.json();
@@ -583,12 +583,12 @@ export default function NBA() {
   /* ---------- CompareTool data sources ---------- */
   const loadTeamsForCompare = async () => {
     try {
-      const res = await fetch("/api/nba/teams");
+      const res = await fetch(getApiUrl("/api/nba/teams"));
       if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
       const data = await res.json();
-      
+
       const teamsList = data?.teams || [];
-      
+
       return teamsList.map(t => ({
         id: String(t.id),
         name: t.name,
@@ -610,12 +610,12 @@ export default function NBA() {
       console.warn("loadTeamStatsForCompare called with undefined teamId");
       return null;
     }
-    
+
     console.log(`[Compare] Loading data for team ${teamId}, season ${currentSeason}`);
-    
+
     try {
-      const res = await fetch(`/api/nba/teams/${teamId}/summary?season=${currentSeason}`);
-      
+      const res = await fetch(getApiUrl(`/api/nba/teams/${teamId}/summary?season=${currentSeason}`));
+
       // Handles 404 error
       if (res.status === 404) {
         console.warn(`[Compare] No data found for team ${teamId} in season ${currentSeason}`);
@@ -626,18 +626,18 @@ export default function NBA() {
           pointsInPaint: 0, secondChancePoints: 0,
         };
       }
-      
+
       if (!res.ok) {
         console.error(`[Compare] Failed to fetch: ${res.status}`);
         throw new Error(`HTTP ${res.status}`);
       }
-      
+
       const json = await res.json();
       console.log(`[Compare] API Response:`, json);
-      
+
       const stats = json?.stats || {};
       const standings = json?.standings || {};
-      
+
       // Return both stats (per-game averages) and standings
       const result = {
         // Season Record
@@ -646,7 +646,7 @@ export default function NBA() {
         winPct: standings.winPct ? Number(standings.winPct) * 100 : 0,
         conferenceRank: standings.conferenceRank ?? 0,
         divisionRank: standings.divisionRank ?? 0,
-        
+
         // Team Statistics
         points: stats.points ? Number(stats.points) : 0,
         assists: stats.assists ? Number(stats.assists) : 0,
@@ -661,7 +661,7 @@ export default function NBA() {
         pointsInPaint: stats.pointsInPaint ? Number(stats.pointsInPaint) : 0,
         secondChancePoints: stats.secondChancePoints ? Number(stats.secondChancePoints) : 0,
       };
-      
+
       console.log(`[Compare] Returning data:`, result);
       return result;
     } catch (error) {
@@ -680,12 +680,12 @@ export default function NBA() {
     if (val == null || isNaN(val)) return '—';
     return Number(val).toFixed(1);
   };
-  
+
   const formatPercent = (val) => {
     if (val == null || isNaN(val)) return '—';
     return Number(val).toFixed(1) + '%';
   };
-  
+
   const formatWhole = (val) => {
     if (val == null || isNaN(val)) return '—';
     return Math.round(Number(val));
@@ -698,22 +698,22 @@ export default function NBA() {
     winPct: { label: "Win Percentage", fmt: formatPercent },
     conferenceRank: { label: "Conference Rank", fmt: formatWhole, invert: true },
     divisionRank: { label: "Division Rank", fmt: formatWhole, invert: true },
-    
+
     // Offensive Stats
     points: { label: "Points per Game", fmt: formatDecimal },
     assists: { label: "Assists per Game", fmt: formatDecimal },
     rebounds: { label: "Rebounds per Game", fmt: formatDecimal },
-    
+
     // Shooting Percentages
     fgp: { label: "Field Goal %", fmt: formatPercent },
     tpp: { label: "Three-Point %", fmt: formatPercent },
     ftp: { label: "Free Throw %", fmt: formatPercent },
-    
+
     // Defensive Stats
     steals: { label: "Steals per Game", fmt: formatDecimal },
     blocks: { label: "Blocks per Game", fmt: formatDecimal },
     turnovers: { label: "Turnovers per Game", fmt: formatDecimal, invert: true },
-    
+
     // Advanced Stats
     fastBreakPoints: { label: "Fast Break Points", fmt: formatDecimal },
     pointsInPaint: { label: "Points in the Paint", fmt: formatDecimal },
@@ -770,10 +770,10 @@ export default function NBA() {
   const highestGame = totals.length ? Math.max(...totals) : 0;
   const biggestMargin = games.length
     ? Math.max(
-        ...games.map((g) =>
-          Math.abs((g.home.score || 0) - (g.away.score || 0))
-        )
+      ...games.map((g) =>
+        Math.abs((g.home.score || 0) - (g.away.score || 0))
       )
+    )
     : 0;
 
   const homeWins = games.filter(
@@ -790,9 +790,9 @@ export default function NBA() {
   const gap =
     teamsByWins.length >= 2
       ? Math.abs(
-          (teamsByWins[0].standings?.wins || 0) -
-            (teamsByWins[1].standings?.wins || 0)
-        )
+        (teamsByWins[0].standings?.wins || 0) -
+        (teamsByWins[1].standings?.wins || 0)
+      )
       : 0;
 
   const winsChart = teamsByWins.slice(0, 8).map((t) => ({

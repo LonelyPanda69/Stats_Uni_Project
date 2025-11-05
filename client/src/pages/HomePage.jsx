@@ -8,6 +8,7 @@ import {
   getUpcomingFixtures,
 } from "../adapters/aflAdapter.js";
 import { Link, useNavigate } from "react-router-dom";
+import { getApiUrl } from "../lib/api.js";
 
 function HomePage() {
   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
@@ -45,7 +46,7 @@ function HomePage() {
   }, [user]);
 
   useEffect(() => {
-    fetch(`/api/afl/teams/${prefTeamId}`)
+    fetch(getApiUrl(`/api/afl/teams/${prefTeamId}`))
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch pref afl team");
         return res.json();

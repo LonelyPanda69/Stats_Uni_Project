@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { getApiUrl } from "../lib/api.js";
 
 export default function IndividualF1Teams() {
   const { id } = useParams();
@@ -80,8 +81,8 @@ export default function IndividualF1Teams() {
     (async () => {
       try {
         const [rStand, rRaces] = await Promise.all([
-          fetch(`/api/f1/constructor-standings?season=current`),
-          fetch(`/api/f1/races?season=current`),
+          fetch(getApiUrl(`/api/f1/constructor-standings?season=current`)),
+          fetch(getApiUrl(`/api/f1/races?season=current`)),
         ]);
         if (!rStand.ok) throw new Error(`standings HTTP ${rStand.status}`);
         if (!rRaces.ok) throw new Error(`races HTTP ${rRaces.status}`);

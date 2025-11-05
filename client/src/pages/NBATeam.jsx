@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useLocation, useNavigate, Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
+import { getApiUrl } from "../lib/api.js";
 
 function Stat({ label, value }) {
   return (
@@ -48,7 +49,7 @@ export default function NBATeam() {
       try {
         setLoading(true);
         console.log("Fetching team:", id, "season:", season);
-        const r = await fetch(`/api/nba/teams/${id}/summary?season=${season}`);
+        const r = await fetch(getApiUrl(`/api/nba/teams/${id}/summary?season=${season}`));
         console.log("Response status:", r.status);
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         const json = await r.json();
