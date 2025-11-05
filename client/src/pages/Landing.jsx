@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { getApiUrl } from "../lib/api.js";
 
+/* ========== Small UI atoms ========== */
 function SectionTitle({ children }) {
   return <h2 className="text-lg font-bold mb-2">{children}</h2>;
 }
@@ -53,52 +54,206 @@ function PlaceholderRow({ height = 64, lines = 2 }) {
   );
 }
 
+/* ========== NFL helpers (existing) ========== */
+const NFL_API = "https://nfl-api-data.p.rapidapi.com";
+const RAPID_HEADERS = {
+  "x-rapidapi-host": "nfl-api-data.p.rapidapi.com",
+  "x-rapidapi-key": "dcaf562b23msha2bcc8c31a69e2fp1e57d2jsn984f09ffea81",
+};
+
+async function fetchScoreboardWeek(year, type, week) {
+  const res = await fetch(
+    `${NFL_API}/nfl-scoreboard-week-type?year=${encodeURIComponent(
+      year
+    )}&type=${encodeURIComponent(type)}&week=${encodeURIComponent(week)}`,
+    { headers: RAPID_HEADERS }
+  );
+  if (!res.ok) return { events: [], meta: { year, type, week } };
+  const j = await res.json();
+  const events = j?.events || j?.items || j?.games || [];
+  return { events, meta: { year, type, week } };
+}
+
+function getEventStart(ev) {
+  const comp = ev?.competitions?.[0] || {};
+  const iso = ev?.date || comp?.date || ev?.startDate || ev?.startTime || null;
+  return iso ? new Date(iso) : null;
+}
+
+function normaliseGames(raw) {
+  const unwrap = (v) => {
+    if (v == null) return null;
+    if (typeof v === "object") {
+      if ("value" in v && v.value != null) return String(v.value);
+      if ("displayValue" in v && v.displayValue != null)
+        return String(v.displayValue);
+      const maybeNum = Number(v);
+      if (!Number.isNaN(maybeNum)) return String(maybeNum);
+      return null;
+    }
+    return String(v);
+  };
+
+  const readScore = (comp) => {
+    if (!comp) return "";
+    let s =
+      unwrap(comp.score) ??
+      unwrap(comp.team?.score) ??
+      unwrap(comp.points) ??
+      unwrap(comp.total);
+    if ((s == null || s === "") && Array.isArray(comp.linescores)) {
+      const sum = comp.linescores.reduce((acc, ls) => {
+        const v =
+          unwrap(ls?.value) ?? unwrap(ls?.displayValue) ?? unwrap(ls?.score);
+        const n = Number(v);
+        return acc + (Number.isFinite(n) ? n : 0);
+      }, 0);
+      s = String(sum);
+    }
+    return s ?? "";
+  };
+
+  return raw.map((g) => {
+    const comp = g?.competitions?.[0] || {};
+    const competitors = comp?.competitors || [];
+    const home =
+      competitors.find((c) => c.homeAway === "home") || g?.homeTeam || {};
+    const away =
+      competitors.find((c) => c.homeAway === "away") || g?.awayTeam || {};
+
+    const homeName =
+      home?.team?.displayName || home?.displayName || home?.name || "Home";
+    const awayName =
+      away?.team?.displayName || away?.displayName || away?.name || "Away";
+
+    const homeScore = readScore(home);
+    const awayScore = readScore(away);
+
+    const status =
+      g?.status?.type?.name ||
+      comp?.status?.type?.name ||
+      g?.status ||
+      (comp?.status?.type?.state === "in" ? "inprogress" : "scheduled");
+    const start = g?.date || comp?.date || g?.startDate || g?.startTime || null;
+
+    return {
+      id:
+        g?.id || g?.uid || `${homeName}-${awayName}-${start || Math.random()}`,
+      homeName,
+      awayName,
+      homeScore: homeScore === undefined ? "" : String(homeScore),
+      awayScore: awayScore === undefined ? "" : String(awayScore),
+      status: String(status || "").toLowerCase(),
+      start,
+    };
+  });
+}
+
+async function findLatestWeekWithGames(preferredYear) {
+  const combos = [];
+  for (let w = 22; w >= 1; w--)
+    combos.push({ year: preferredYear, type: 2, week: w });
+  for (let w = 5; w >= 1; w--)
+    combos.push({ year: preferredYear, type: 3, week: w });
+  for (let w = 22; w >= 1; w--)
+    combos.push({ year: preferredYear - 1, type: 2, week: w });
+
+  for (const c of combos) {
+    const { events, meta } = await fetchScoreboardWeek(c.year, c.type, c.week);
+    if (!Array.isArray(events) || !events.length) continue;
+    const starts = events
+      .map(getEventStart)
+      .filter(Boolean)
+      .sort((a, b) => a - b);
+    if (!starts.length || starts[0] > new Date()) continue;
+    return { games: normaliseGames(events), meta };
+  }
+  return { games: [], meta: null };
+}
+
+/* ========== Small display bits ========== */
+function RecentGameRow({ g }) {
+  const when =
+    g.status === "scheduled"
+      ? new Date(g.start).toLocaleString()
+      : (g.status || "").toUpperCase();
+  return (
+    <div style={{ padding: "8px 0", borderBottom: "1px solid #222" }}>
+      <div style={{ fontSize: 12, opacity: 0.7, marginBottom: 4 }}>{when}</div>
+      <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
+        <div style={{ flex: 1, textAlign: "right" }}>
+          <strong>{g.awayName}</strong>{" "}
+          {g.awayScore !== "" && <span>({g.awayScore})</span>}
+        </div>
+        <div style={{ width: 18, textAlign: "center" }}>@</div>
+        <div style={{ flex: 1 }}>
+          <strong>{g.homeName}</strong>{" "}
+          {g.homeScore !== "" && <span>({g.homeScore})</span>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function WinnerRow({ title, team, value, suffix = "" }) {
+  return (
+    <CardShell className="mb-3">
+      <div className="text-xs mb-2" style={{ color: "var(--muted)" }}>
+        {title}
+      </div>
+      <div className="flex items-center gap-3">
+        {team?.logo ? (
+          <img
+            src={team.logo}
+            alt={team.name}
+            className="w-8 h-8 object-contain rounded"
+          />
+        ) : (
+          <div
+            className="w-8 h-8 rounded"
+            style={{ background: team?.color ? `#${team.color}` : "#222" }}
+          />
+        )}
+        <div className="flex-1">
+          <div className="font-semibold">{team?.name || "—"}</div>
+          <div className="text-xs" style={{ color: "var(--muted)" }}>
+            {value != null ? `${value}${suffix}` : "—"}
+          </div>
+        </div>
+      </div>
+    </CardShell>
+  );
+}
+
+/* ========== Page ========== */
 export default function Landing() {
-  const { user, prefTeam } = useAuth();
+  const { user, prefTeam, prefTeamName, prefSport, prefTeamId } = useAuth();
+
   const [search, setSearch] = useState("");
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
-
-  // --- NEW: keep logo width ≤ header text width
   const titleRef = useRef(null);
-  const [logoMaxPx, setLogoMaxPx] = useState(0);
 
+  // News feed
   useEffect(() => {
-    function update() {
-      if (titleRef.current) {
-        setLogoMaxPx(titleRef.current.offsetWidth || 0);
-      }
-    }
-    update();
-
-    // Track changes to the title width
-    let ro;
-    if ("ResizeObserver" in window && titleRef.current) {
-      ro = new ResizeObserver(update);
-      ro.observe(titleRef.current);
-    }
-    window.addEventListener("resize", update);
-
-    return () => {
-      window.removeEventListener("resize", update);
-      if (ro && titleRef.current) ro.disconnect();
-    };
-  }, []);
-
-  useEffect(() => {
-    async function fetchNews() {
+    let alive = true;
+    (async () => {
       try {
-        const res = await fetch(getApiUrl("/api/news"));
-        const data = await res.json();
+        setLoading(true);
+        const res = await fetch("/api/news");
+        const data = res.ok ? await res.json() : { articles: [] };
+        if (!alive) return;
         setArticles(data.articles || []);
       } catch (err) {
         console.error("Error fetching news: ", err);
       } finally {
-        setLoading(false);
+        if (alive) setLoading(false);
       }
-    }
-    fetchNews();
-  }, []);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [prefSport, prefTeamId]);
 
   const filteredArticles = useMemo(() => {
     if (!search) return articles;
@@ -107,91 +262,494 @@ export default function Landing() {
     );
   }, [articles, search]);
 
+  /* ---------- Left: Recent Results (NFL, 2 only) ---------- */
+  const [recent, setRecent] = useState({ games: [], meta: null, err: "" });
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        let yearGuess = new Date().getFullYear();
+        try {
+          const wlRes = await fetch(`${NFL_API}/nfl-whitelist`, {
+            headers: RAPID_HEADERS,
+          });
+          if (wlRes.ok) {
+            const wl = await wlRes.json();
+            yearGuess =
+              Number(wl?.current?.year) ||
+              Number(wl?.year) ||
+              Number(wl?.seasonYear) ||
+              yearGuess;
+          }
+        } catch {}
+        const found = await findLatestWeekWithGames(yearGuess);
+        if (!alive) return;
+        if (found.games.length === 0) {
+          setRecent({ games: [], meta: null, err: "No recent games found." });
+        } else {
+          setRecent({ games: found.games, meta: found.meta, err: "" });
+        }
+      } catch (e) {
+        if (alive)
+          setRecent({
+            games: [],
+            meta: null,
+            err: e.message || "Failed to load games",
+          });
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  /* ---------- Right: NFL winners per category (names + logos) ---------- */
+  const [league, setLeague] = useState(null);
+  const [leagueErr, setLeagueErr] = useState("");
+  const [teamMap, setTeamMap] = useState({});
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setLeagueErr("");
+        const r = await fetch(
+          `/api/nfl/league-stats?year=${new Date().getFullYear()}`
+        );
+        if (!r.ok) throw new Error(`league-stats HTTP ${r.status}`);
+        const j = await r.json();
+        if (!alive) return;
+        setLeague(j || null);
+      } catch (e) {
+        if (alive) setLeagueErr(e.message || "Failed to load league snapshot");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/nfl/teams`);
+        if (!r.ok) throw new Error(`teams HTTP ${r.status}`);
+        const j = await r.json();
+        const m = {};
+        (j?.teams || j || []).forEach((t) => {
+          const id = String(t.id ?? t.teamId ?? "").trim();
+          const abbr = String(t.abbreviation ?? t.abbrev ?? "")
+            .trim()
+            .toUpperCase();
+          const name =
+            t.displayName ||
+            t.name ||
+            t.nickname ||
+            t.fullName ||
+            abbr ||
+            id ||
+            "Team";
+          const logo = t.logo || t.logos?.[0]?.href || t.teamLogo || null;
+          if (id) m[id] = { name, logo };
+          if (abbr) m[abbr] = { name, logo };
+        });
+        if (!alive) return;
+        setTeamMap(m);
+      } catch {
+        if (!alive) return;
+        setTeamMap({});
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function pickBest(rows, valueKey) {
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    const best = rows.reduce((a, b) => {
+      const av = Number(a?.[valueKey]);
+      const bv = Number(b?.[valueKey]);
+      return Number.isFinite(bv) && (!Number.isFinite(av) || bv > av) ? b : a;
+    }, rows[0]);
+
+    const rowName =
+      best?.team?.displayName ||
+      best?.team?.name ||
+      best?.displayName ||
+      best?.name ||
+      null;
+    const rowLogo =
+      best?.team?.logo || best?.team?.logos?.[0]?.href || best?.logo || null;
+    const id = String(best?.team?.id ?? best?.teamId ?? best?.id ?? "").trim();
+    const abbr = String(best?.team?.abbreviation ?? best?.abbreviation ?? "")
+      .trim()
+      .toUpperCase();
+
+    const byId = id && teamMap[id] ? teamMap[id] : null;
+    const byAbbr = !byId && abbr && teamMap[abbr] ? teamMap[abbr] : null;
+    const meta = byId || byAbbr || { name: rowName, logo: rowLogo };
+
+    return {
+      team: {
+        name: meta?.name || rowName || "—",
+        logo: meta?.logo || rowLogo || null,
+      },
+      value: best?.[valueKey],
+    };
+  }
+
+  /* ---------- F1: schedule + top teams by WINS ---------- */
+  const [f1Schedule, setF1Schedule] = useState([]); // next 2 races
+  const [f1TopWins, setF1TopWins] = useState([]); // top 3 by wins (with colour if available)
+  const [f1TeamsMeta, setF1TeamsMeta] = useState([]); // for team_colour
+
+  // Schedule: /api/f1/races?season=current
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/f1/races?season=current`);
+        if (!r.ok) throw new Error(`f1 races HTTP ${r.status}`);
+        const j = await r.json();
+        const races = Array.isArray(j?.races)
+          ? j.races
+          : Array.isArray(j)
+          ? j
+          : [];
+        const withDate = races
+          .map((r) => ({
+            ...r,
+            _start: new Date(
+              `${r.date}${r.time ? "T" + r.time : "T00:00:00Z"}`
+            ),
+          }))
+          .filter((r) => !isNaN(r._start.getTime()))
+          .sort((a, b) => a._start - b._start);
+        const upcoming = withDate
+          .filter((r) => r._start > new Date())
+          .slice(0, 2);
+        const simplified = upcoming.map((r) => ({
+          name: r.raceName || r.name || "Race",
+          circuit:
+            r.circuit?.name || r.Circuit?.circuitName || r.location || "",
+          date: r._start.toISOString(),
+        }));
+        if (!alive) return;
+        setF1Schedule(simplified);
+      } catch {
+        if (!alive) return;
+        setF1Schedule([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Teams meta (for colours/logo): /api/f1/teams
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch(`/api/f1/teams`);
+        if (!r.ok) throw new Error(`f1 teams HTTP ${r.status}`);
+        const j = await r.json();
+        const metaTeams = Array.isArray(j?.teams)
+          ? j.teams
+          : Array.isArray(j)
+          ? j
+          : [];
+        if (!alive) return;
+        setF1TeamsMeta(metaTeams);
+      } catch {
+        if (!alive) return;
+        setF1TeamsMeta([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Constructor standings → top 3 by wins: /api/f1/constructor-standings?season=current
+  useEffect(() => {
+    let alive = true;
+
+    const norm = (s) =>
+      String(s || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+    function matchTeamMeta(standing, teams) {
+      if (!standing || !Array.isArray(teams)) return null;
+      const id = norm(standing.constructorId);
+      const name = norm(standing.name);
+
+      const hay = teams.map((t) => ({
+        ...t,
+        _id: norm(t.id),
+        _n: norm(t.name),
+      }));
+
+      // exact/contains on id
+      if (id) {
+        const byId = hay.find((t) => t._id === id || t._id.includes(id));
+        if (byId) return byId;
+      }
+
+      // fuzzy name
+      if (name) {
+        const byName = hay.find(
+          (t) => t._n.includes(name) || name.includes(t._n)
+        );
+        if (byName) return byName;
+      }
+
+      return null;
+    }
+
+    (async () => {
+      try {
+        const r = await fetch(`/api/f1/constructor-standings?season=current`);
+        if (!r.ok) throw new Error(`f1 constructor-standings HTTP ${r.status}`);
+        const j = await r.json();
+
+        const rows = Array.isArray(j?.standings)
+          ? j.standings
+          : Array.isArray(j)
+          ? j
+          : [];
+        const top3 = [...rows]
+          .sort(
+            (a, b) =>
+              Number(b.wins || 0) - Number(a.wins || 0) ||
+              a.position - b.position
+          )
+          .slice(0, 3)
+          .map((t) => {
+            const meta = matchTeamMeta(t, f1TeamsMeta) || {};
+            return {
+              name: t.name || t.constructorName || meta.name || "Team",
+              wins: Number(t.wins || 0),
+              color: meta.team_colour || null,
+              logo: meta.logo || meta.image || null,
+            };
+          });
+
+        if (!alive) return;
+        setF1TopWins(top3);
+      } catch {
+        if (!alive) return;
+        setF1TopWins([]);
+      }
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, [f1TeamsMeta]);
+
   return (
     <div className="min-h-screen w-full">
-      {/* Full-width header */}
+      {/* ===== Header (auth-aware) ===== */}
       <header className="w-full pt-6 pb-3">
-        <header className="w-full pt-6 pb-3">
-          <CardShell className="mx-0">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              {/* left block: logo + text */}
-              <div className="flex items-start gap-4">
-                <img
-                  src="StatnerdsLogo.png"
-                  alt="StatNerds"
-                  className="block flex-shrink-0"
-                  style={{
-                    width: "auto", // smaller logo (tweak if needed)
-                    maxWidth: "100px",
-                    height: "auto",
-                    objectFit: "contain",
-                  }}
-                />
+        <CardShell className="mx-0">
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            {/* left: logo + date + title */}
+            <div className="flex items-center gap-4">
+              <img
+                src="StatnerdsLogo.png"
+                alt="StatNerds"
+                className="block flex-shrink-0"
+                style={{
+                  width: "auto",
+                  maxWidth: "100px",
+                  height: "auto",
+                  objectFit: "contain",
+                }}
+              />
 
-                <div>
-                  <div className="text-sm" style={{ color: "var(--muted)" }}>
-                    {new Date().toLocaleDateString(undefined, {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </div>
-                  <h1 className="text-2xl font-extrabold">Today in Sports</h1>
-                  <p className="text-sm" style={{ color: "var(--muted)" }}>
-                    Mixed results on the left · Headlines in the middle · Top
-                    performers on the right.
-                  </p>
+              {/* Text block changes depending on auth */}
+              <div
+                ref={titleRef}
+                className="flex flex-col items-center justify-center text-center"
+              >
+                <div className="text-sm" style={{ color: "var(--muted)" }}>
+                  {new Date().toLocaleDateString(undefined, {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
                 </div>
-              </div>
 
-              {/* right block: auth buttons */}
-              <div className="flex items-center gap-2">
                 {user ? (
                   <>
-                    {prefTeam && (
-                      <Link to={`/team/${encodeURIComponent(prefTeam)}`}>
-                        <button>My Teams</button>
-                      </Link>
-                    )}
-                    <Link to="/HomePage">
-                      <button>Go to Dashboard</button>
-                    </Link>
+                    <h1 className="text-2xl font-extrabold mt-1">
+                      Welcome back, {user.displayName || user.email}
+                    </h1>
+                    <p
+                      className="text-sm mt-1"
+                      style={{ color: "var(--muted)" }}
+                    >
+                      {prefTeamName ? (
+                        <>
+                          Your team: <b>{prefTeamName}</b>{" "}
+                          {prefSport ? (
+                            <>({String(prefSport).toUpperCase()})</>
+                          ) : null}
+                        </>
+                      ) : (
+                        <>Pick a team to personalise your feed.</>
+                      )}
+                    </p>
                   </>
                 ) : (
                   <>
-                    <Link to="/login">
-                      <button>Sign in</button>
-                    </Link>
-                    <Link to="/signup">
-                      <button>Sign up</button>
-                    </Link>
+                    <h1 className="text-2xl font-extrabold mt-1">
+                      Welcome to StatNerds
+                    </h1>
+                    <p
+                      className="text-sm mt-1"
+                      style={{ color: "var(--muted)" }}
+                    >
+                      Your home for all your statistical needs.
+                    </p>
                   </>
                 )}
               </div>
             </div>
-          </CardShell>
-        </header>
+
+            {/* right: actions */}
+            <div className="flex items-center gap-2">
+              {user ? (
+                <>
+                  {prefTeam && (
+                    <Link to={`/team/${encodeURIComponent(prefTeam)}`}>
+                      <button
+                        className="px-3 py-2 rounded-lg border"
+                        style={{ borderColor: "var(--line)" }}
+                      >
+                        My Team
+                      </button>
+                    </Link>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Link to="/login">
+                    <button
+                      className="px-3 py-2 rounded-lg border"
+                      style={{ borderColor: "var(--line)" }}
+                    >
+                      Sign in
+                    </button>
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        </CardShell>
       </header>
 
-      {/* Full-width 12-col grid */}
+      {/* ===== 12-col grid ===== */}
       <div className="w-full grid grid-cols-12 gap-6">
-        {/* Left rail: Recent Results */}
+        {/* Left rail: Recent Results (NFL) + F1 Schedule */}
         <aside className="col-span-12 md:col-span-4 lg:col-span-3 px-3 md:px-4">
-          <SectionTitle>Recent Results</SectionTitle>
-          <PlaceholderRow />
-          <PlaceholderRow />
-          <PlaceholderRow />
-          <PlaceholderRow />
-          <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-            Wire this to your NFL recent round first, then merge AFL/NBA/F1 by
-            date.
-          </div>
+          {/* NFL recent results */}
+          <CardShell>
+            <SectionTitle>Recent Results (NFL)</SectionTitle>
+            {recent.err ? (
+              <div className="text-sm" style={{ color: "tomato" }}>
+                {recent.err}
+              </div>
+            ) : recent.games.length === 0 ? (
+              <>
+                <PlaceholderRow />
+                <PlaceholderRow />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  No recent NFL games detected yet.
+                </div>
+              </>
+            ) : (
+              <>
+                {recent.meta && (
+                  <div
+                    className="text-xs mb-2"
+                    style={{ color: "var(--muted)" }}
+                  >
+                    Week {recent.meta.week} • Type {recent.meta.type} •{" "}
+                    {recent.meta.year}
+                  </div>
+                )}
+                {recent.games.slice(0, 2).map((g) => (
+                  <RecentGameRow key={g.id} g={g} />
+                ))}
+              </>
+            )}
+          </CardShell>
+
+          {/* F1 schedule */}
+          <CardShell className="mt-4">
+            <SectionTitle>F1 Schedule</SectionTitle>
+            {f1Schedule.length === 0 ? (
+              <>
+                <PlaceholderRow />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  No upcoming races found.
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {f1Schedule.map((r, i) => (
+                  <div
+                    key={`${r?.name || "Race"}-${i}`}
+                    className="flex items-start justify-between"
+                    style={{
+                      borderBottom: "1px solid var(--line)",
+                      paddingBottom: 8,
+                    }}
+                  >
+                    <div className="mr-3">
+                      <div className="text-sm font-semibold">
+                        {r?.name || "Race"}
+                      </div>
+                      <div
+                        className="text-xs"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        {r?.circuit || ""}
+                      </div>
+                    </div>
+                    <div className="text-xs" style={{ color: "var(--muted)" }}>
+                      {r?.date ? new Date(r.date).toLocaleString() : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardShell>
         </aside>
 
         {/* Middle: Latest News */}
         <main className="col-span-12 md:col-span-8 lg:col-span-6 px-3 md:px-4">
-          <SectionTitle>Latest News</SectionTitle>
+          <div className="flex items-center justify-between">
+            <SectionTitle>Latest News</SectionTitle>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Filter headlines…"
+              className="px-3 py-2 rounded-lg text-sm"
+              style={{
+                background: "var(--panel)",
+                border: "1px solid var(--line)",
+                outline: "none",
+              }}
+            />
+          </div>
 
           <div className="flex flex-col gap-6">
             {loading ? (
@@ -272,19 +830,165 @@ export default function Landing() {
           </div>
         </main>
 
-        {/* Right rail: Top Performers */}
+        {/* Right rail: Top Performers (NFL + F1 wins + NBA placeholder) */}
         <aside className="col-span-12 lg:col-span-3 px-3 md:px-4">
-          <SectionTitle>Top Performers</SectionTitle>
-          <PlaceholderRow height={72} />
-          <PlaceholderRow height={72} />
-          <PlaceholderRow height={72} />
-          <PlaceholderRow height={72} />
-          <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
-            Later plug in leaders (e.g., NFL Passing/Rushing, NBA PPG/AST, AFL
-            Disposals/Goals, F1 WDC).
-          </div>
+          {/* NFL winners */}
+          <CardShell>
+            <SectionTitle>Top Performers (NFL)</SectionTitle>
+            {leagueErr ? (
+              <div className="text-sm" style={{ color: "tomato" }}>
+                {leagueErr}
+              </div>
+            ) : !league ? (
+              <>
+                <PlaceholderRow height={72} />
+                <PlaceholderRow height={72} />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  Loading league snapshot…
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col">
+                {(() => {
+                  const winners = [];
+
+                  const bestOff = pickBest(
+                    league.top?.offense_ppg,
+                    "pointsPerGame"
+                  );
+                  if (bestOff)
+                    winners.push(
+                      <WinnerRow
+                        key="offense_ppg"
+                        title="Top Offense (PPG)"
+                        team={bestOff.team}
+                        value={bestOff.value}
+                      />
+                    );
+
+                  const best3rd = pickBest(
+                    league.top?.third_down_pct,
+                    "thirdDownConvPct"
+                  );
+                  if (best3rd)
+                    winners.push(
+                      <WinnerRow
+                        key="third_down_pct"
+                        title="Best 3rd-Down %"
+                        team={best3rd.team}
+                        value={best3rd.value}
+                        suffix="%"
+                      />
+                    );
+
+                  const bestRZ = pickBest(
+                    league.top?.redzone_td_pct,
+                    "redzoneTouchdownPct"
+                  );
+                  if (bestRZ)
+                    winners.push(
+                      <WinnerRow
+                        key="redzone_td_pct"
+                        title="Best Red-Zone TD %"
+                        team={bestRZ.team}
+                        value={bestRZ.value}
+                        suffix="%"
+                      />
+                    );
+
+                  return winners.length ? (
+                    winners
+                  ) : (
+                    <>
+                      <PlaceholderRow height={72} />
+                      <div
+                        className="text-xs mt-1"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        No leaders available.
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            )}
+          </CardShell>
+
+          {/* F1 top teams by wins */}
+          <CardShell className="mt-4">
+            <SectionTitle>Top Teams by Wins (F1)</SectionTitle>
+            {f1TopWins.length === 0 ? (
+              <>
+                <PlaceholderRow height={72} />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  No constructor data available.
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col">
+                {f1TopWins.map((t, i) => (
+                  <div
+                    key={`${t.name}-${i}`}
+                    className="flex items-center justify-between py-2"
+                    style={{
+                      borderBottom:
+                        i < f1TopWins.length - 1
+                          ? "1px solid var(--line)"
+                          : "none",
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div
+                        className="w-6 h-6 rounded"
+                        style={{ background: t.color ? `#${t.color}` : "#222" }}
+                        title={t.name}
+                      />
+                      <div className="font-semibold text-sm">
+                        {i + 1}. {t.name}
+                      </div>
+                    </div>
+                    <div className="text-xs" style={{ color: "var(--muted)" }}>
+                      {t.wins} wins
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardShell>
+
+          {/* NBA placeholder */}
+          <CardShell className="mt-4">
+            <SectionTitle>NBA Leaders (placeholder)</SectionTitle>
+            <div className="flex flex-col">
+              <div
+                className="flex items-center justify-between py-2"
+                style={{ borderBottom: "1px solid var(--line)" }}
+              >
+                <div className="font-semibold">Points per Game</div>
+                <div className="text-xs" style={{ color: "var(--muted)" }}>
+                  —
+                </div>
+              </div>
+              <div
+                className="flex items-center justify-between py-2"
+                style={{ borderBottom: "1px solid var(--line)" }}
+              >
+                <div className="font-semibold">Assists per Game</div>
+                <div className="text-xs" style={{ color: "var(--muted)" }}>
+                  —
+                </div>
+              </div>
+              <div className="flex items-center justify-between py-2">
+                <div className="font-semibold">Rebounds per Game</div>
+                <div className="text-xs" style={{ color: "var(--muted)" }}>
+                  —
+                </div>
+              </div>
+            </div>
+          </CardShell>
         </aside>
       </div>
+
       <div className="h-10" />
     </div>
   );

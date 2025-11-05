@@ -8,7 +8,7 @@ import Signup from "./pages/Signup.jsx";
 import TeamPage from "./pages/TeamPage.jsx";
 import PickTeam from "./pages/PickTeam.jsx";
 import NotFound from "./pages/NotFound.jsx";
-import HomePage from "./pages/HomePage.jsx";
+// import HomePage from "./pages/HomePage.jsx";
 import Navbar from "./components/Navbar.jsx";
 import AflTeams from "./pages/AflTeams.jsx";
 import NFLTeams from "./pages/NflTeams.jsx";
@@ -48,7 +48,7 @@ export default function App() {
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
-          <Route path="/homepage" element={<HomePage />} />
+          {/* <Route path="/homepage" element={<HomePage />} /> */}
           <Route path="/afl" element={<AflTeams />} />
           <Route path="/afl/team/:id" element={<IndividualAflTeams />} />
           <Route path="/nfl" element={<NFLTeams />} />

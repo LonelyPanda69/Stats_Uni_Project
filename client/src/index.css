@@ -230,7 +230,7 @@ button:focus-visible {
 .navbar-search:hover .navbar-search-field,
 .navbar-search:focus-within .navbar-search-field {
   width: 320px;
-    transition: width 0.3s ease;
+  transition: width 0.3s ease;
 }
 
 .navbar-search-field .ac-input {
@@ -358,25 +358,25 @@ button:focus-visible {
   .navbar-container {
     padding: 0.75rem 1rem;
   }
-  
+
   .navbar-links {
     gap: 0;
   }
-  
+
   .navbar-link {
     padding: 0.5rem 0.75rem;
     font-size: 0.875rem;
   }
-  
+
   .navbar-search-field {
     width: 150px;
   }
-  
+
   .navbar-search:hover .navbar-search-field,
   .navbar-search:focus-within .navbar-search-field {
     width: 250px;
   }
-  
+
   .navbar-user-email {
     max-width: 100px;
   }
@@ -387,12 +387,12 @@ button:focus-visible {
     flex-wrap: wrap;
     gap: 1rem;
   }
-  
+
   .navbar-left {
     width: 100%;
     justify-content: space-between;
   }
-  
+
   .navbar-links {
     order: 3;
     width: 100%;
@@ -400,15 +400,15 @@ button:focus-visible {
     padding-top: 0.5rem;
     border-top: 1px solid rgba(37, 43, 55, 0.5);
   }
-  
+
   .navbar-right {
     gap: 0.75rem;
   }
-  
+
   .navbar-search-field {
     width: 120px;
   }
-  
+
   .navbar-user-email {
     display: none;
   }
