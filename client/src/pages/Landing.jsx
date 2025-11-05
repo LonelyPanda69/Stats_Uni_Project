@@ -5,6 +5,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { getApiUrl } from "../lib/api.js";
 
 function SectionTitle({ children }) {
   return <h2 className="text-lg font-bold mb-2">{children}</h2>;
@@ -87,7 +88,7 @@ export default function Landing() {
   useEffect(() => {
     async function fetchNews() {
       try {
-        const res = await fetch("/api/news");
+        const res = await fetch(getApiUrl("/api/news"));
         const data = await res.json();
         setArticles(data.articles || []);
       } catch (err) {

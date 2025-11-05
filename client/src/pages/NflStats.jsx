@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
+import { getApiUrl } from "../lib/api.js";
 
 /* =======================
    Helpers
@@ -423,7 +424,7 @@ export default function NflStats() {
       try {
         setLoadingLadder(true);
         setLadderErr("");
-        const res = await fetch("/api/nfl/teams");
+        const res = await fetch(getApiUrl("/api/nfl/teams"));
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 

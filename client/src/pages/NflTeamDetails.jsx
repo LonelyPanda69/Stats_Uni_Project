@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 import CompareTool from "../components/CompareTool.jsx"; // ⬅️ NEW
+import { getApiUrl } from "../lib/api.js";
 
 /* =======================
    Small UI bits
@@ -581,7 +582,7 @@ export default function NFLTeamDetails() {
       try {
         setLoadingLadder(true);
         setLadderErr("");
-        const res = await fetch("/api/nfl/teams");
+        const res = await fetch(getApiUrl("/api/nfl/teams"));
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 
@@ -801,7 +802,7 @@ export default function NFLTeamDetails() {
 
   /* ---------- CompareTool data sources ---------- */
   const loadTeamsForCompare = async () => {
-    const res = await fetch("/api/nfl/teams");
+    const res = await fetch(getApiUrl("/api/nfl/teams"));
     if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.teams || [];

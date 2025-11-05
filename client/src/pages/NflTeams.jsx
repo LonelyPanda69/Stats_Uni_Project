@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 import CompareTool from "../components/CompareTool.jsx";
+import { getApiUrl } from "../lib/api.js";
 
 // --- helper: treat AFC/NFC (and similar) as conferences, not teams
 function isConferenceEntry(t) {
@@ -407,7 +408,7 @@ export default function NFLTeams() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch("/api/nfl/teams");
+        const res = await fetch(getApiUrl("/api/nfl/teams"));
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 
@@ -614,7 +615,7 @@ export default function NFLTeams() {
 
   /* ---------- CompareTool data sources ---------- */
   const loadTeamsForCompare = async () => {
-    const res = await fetch("/api/nfl/teams");
+    const res = await fetch(getApiUrl("/api/nfl/teams"));
     if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.teams || [];

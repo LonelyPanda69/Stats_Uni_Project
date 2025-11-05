@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
+import { getApiUrl } from "../lib/api.js";
 
 function Panel({ title, children }) {
   return (
@@ -52,7 +53,7 @@ export default function AFL() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch("/api/afl/teams");
+        const res = await fetch(getApiUrl("/api/afl/teams"));
         if (!res.ok) throw new Error(`AFL teams HTTP ${res.status}`);
         const data = await res.json(); 
         if (!alive) return;

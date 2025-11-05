@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 import CompareTool from "../components/CompareTool.jsx"; // ⬅️ NEW
+import { getApiUrl } from "../lib/api.js";
 
 /* Small UI atoms */
 
@@ -564,7 +565,7 @@ export default function NBA() {
     (async () => {
       try {
         setNewsLoading(true);
-        const res = await fetch("/api/news/nba");
+        const res = await fetch(getApiUrl("/api/news/nba"));
         if (!res.ok) throw new Error(`News API returned ${res.status}`);
         const data = await res.json();
         if (!alive) return;
