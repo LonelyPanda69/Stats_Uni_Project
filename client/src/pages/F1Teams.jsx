@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
+import CompareTool from "../components/CompareTool";
 import { getApiUrl } from "../lib/api.js";
 
 function Panel({ title, children }) {
@@ -289,6 +290,78 @@ export default function F1() {
     };
   }, [standings, races]);
 
+
+  const loadTeamsForCompare = async () => {
+    const res = await fetch(getApiUrl("/api/f1/teams"));
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const teams = Array.isArray(data?.teams) ? data.teams : [];
+    return teams.map(t => ({
+      id: t.id,
+      name: t.name,
+      logo: t.logo,
+      displayName: t.name,
+      color: t.team_colour ? `#${t.team_colour}` : null,
+    }));
+  };
+
+  const loadTeamStatsForCompare = async (teamId) => {
+    // Load team details which includes drivers
+    const teamRes = await fetch(getApiUrl(`/api/f1/teams/${encodeURIComponent(teamId)}`));
+    if (!teamRes.ok) throw new Error(`team HTTP ${teamRes.status}`);
+    const teamData = await teamRes.json();
+    const team = teamData?.team || {};
+    
+    // Get constructor standings to get points, wins, position
+    const standRes = await fetch(getApiUrl(`/api/f1/constructor-standings?season=current`));
+    if (!standRes.ok) throw new Error(`standings HTTP ${standRes.status}`);
+    const standData = await standRes.json();
+    const standings = Array.isArray(standData.standings) ? standData.standings : [];
+    
+    // Match team to standing - need to handle name variations
+    const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const teamName = norm(team.name || teamId.replace(/_/g, " "));
+    
+    const teamStanding = standings.find(s => {
+      const cid = norm(s.constructorId);
+      const cname = norm(s.name);
+      return cid.includes(teamName) || teamName.includes(cid) || 
+             cname.includes(teamName) || teamName.includes(cname);
+    });
+    
+    // Get races to calculate points per race
+    const racesRes = await fetch(getApiUrl(`/api/f1/races?season=current`));
+    const racesData = racesRes.ok ? await racesRes.json() : { races: [] };
+    const races = Array.isArray(racesData.races) ? racesData.races : [];
+    const now = Date.now();
+    const racesCompleted = races.filter(r => {
+      const d = new Date(`${r.date}${r.time ? 'T' + r.time : 'T00:00:00Z'}`);
+      return !isNaN(d.getTime()) && d.getTime() <= now;
+    }).length;
+    
+    const points = teamStanding?.points || 0;
+    const wins = teamStanding?.wins || 0;
+    const position = teamStanding?.position || 0;
+    const pointsPerRace = racesCompleted > 0 ? points / racesCompleted : 0;
+    
+    // Combine the data into comparable metrics
+    return {
+      position,
+      points,
+      wins,
+      pointsPerRace,
+      driversCount: Array.isArray(team.drivers) ? team.drivers.length : 0,
+    };
+  };
+
+  const f1MetricMeta = {
+    position: { label: "Championship Position", invert: true },
+    points: { label: "Championship Points" },
+    wins: { label: "Race Wins (Season)" },
+    pointsPerRace: { label: "Points per Race" },
+    driversCount: { label: "Number of Drivers" },
+  };
+
   if (loading) return <div style={{ padding: 24 }}>Loading…</div>;
   if (err) return <div style={{ padding: 24, color: "tomato" }}>Error: {err}</div>;
 
@@ -303,6 +376,7 @@ export default function F1() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
         </div>
@@ -330,7 +404,7 @@ export default function F1() {
               </div>
             )}
           </Panel>
-        ) : (
+        ) : tab === "stats" ? (
           <Panel title="This Season's Constructor Championship Summary">
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 12 }}>
               <StatCard label="Races completed" value={stats.racesCompleted} sub={`of ${races.length}`} />
@@ -405,6 +479,16 @@ export default function F1() {
                 colorFor={(it)=> `#${it.meta?.team_colour || '666'}`}
               />
             </div>
+          </Panel>
+        ) : (
+          <Panel title="Compare Teams">
+            <CompareTool
+              sport="F1"
+              loadTeams={loadTeamsForCompare}
+              loadTeamStats={loadTeamStatsForCompare}
+              metricMeta={f1MetricMeta}
+              theme="dark"
+            />
           </Panel>
         )}
 
