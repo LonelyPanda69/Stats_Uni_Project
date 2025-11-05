@@ -12,6 +12,27 @@ import { SPORTS } from "../lib/sports.js";
 import { useEffect } from "react";
 import axios from "axios";
 
+function pathForTeam(sport, selected) {
+  const id =
+    selected.id ??
+    selected.teamId ??
+    selected.code ??
+    selected.abbrev ??
+    selected.name;
+  switch (sport) {
+    case "nfl":
+      return `/nfl/team/${encodeURIComponent(id)}`;
+    case "nba":
+      return `/nba/team/${encodeURIComponent(id)}`;
+    case "afl":
+      return `/afl/team/${encodeURIComponent(id)}`;
+    case "f1":
+      return `/f1/team/${encodeURIComponent(id)}`;
+    default:
+      return `/pick-team`;
+  }
+}
+
 export default function PickTeam() {
   const [sportKey, setSportKey] = useState("");
   const [sportText, setSportText] = useState("");
@@ -54,16 +75,14 @@ export default function PickTeam() {
     }
     if (sportKey === "nba" && NbaTeams.length === 0) {
       axios
-      .get("/api/nba/teams")
-      .then((res) => {
-        const sorted = res.data.sort((a, b) =>
-          a.name.localeCompare(b.name)
-      );
-      setNbaTeams(sorted);
-      setTeam("");
-    })
-    .catch((err) => console.error("Failed to load NBA teams", err));
-}
+        .get("/api/nba/teams")
+        .then((res) => {
+          const sorted = res.data.sort((a, b) => a.name.localeCompare(b.name));
+          setNbaTeams(sorted);
+          setTeam("");
+        })
+        .catch((err) => console.error("Failed to load NBA teams", err));
+    }
   }, [sportKey, aflTeams.length, NflTeams.length, NbaTeams.length]);
 
   const sportsList = useMemo(
@@ -86,8 +105,8 @@ export default function PickTeam() {
       }));
     }
     if (sportKey === "nba") {
-      return NbaTeams.map(t => ({ id: t.id, name: t.name }));
-      }
+      return NbaTeams.map((t) => ({ id: t.id, name: t.name }));
+    }
 
     const sport = SPORTS[sportKey];
     if (!sport?.teams) return [];
@@ -119,7 +138,8 @@ export default function PickTeam() {
         teamId: selected.id ?? null,
         teamName: selected.name,
       });
-      navigate(`/team/${encodeURIComponent(team)}`, { replace: true });
+      const dest = pathForTeam(sportKey, selected);
+      navigate(dest, { replace: true });
     } catch (e) {
       setErr("Failed to save your team. Please try again.");
     } finally {

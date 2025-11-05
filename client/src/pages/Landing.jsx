@@ -23,6 +23,24 @@ function CardShell({ children, pad = true, className = "" }) {
   );
 }
 
+// helper to build team url from stored prefs
+function buildTeamPath({ sport, teamId, teamName }) {
+  const id = teamId ?? teamName;
+  if (!sport || !id) return null;
+  switch ((sport || "").toLowerCase()) {
+    case "nfl":
+      return `/nfl/team/${encodeURIComponent(id)}`;
+    case "nba":
+      return `/nba/team/${encodeURIComponent(id)}`;
+    case "afl":
+      return `/afl/team/${encodeURIComponent(id)}`;
+    case "f1":
+      return `/f1/team/${encodeURIComponent(id)}`;
+    default:
+      return null;
+  }
+}
+
 function PlaceholderRow({ height = 64, lines = 2 }) {
   return (
     <div className="mb-3">
@@ -228,7 +246,11 @@ function WinnerRow({ title, team, value, suffix = "" }) {
 /* ========== Page ========== */
 export default function Landing() {
   const { user, prefTeam, prefTeamName, prefSport, prefTeamId } = useAuth();
-
+  const myTeamHref = buildTeamPath({
+    sport: prefSport,
+    teamId: prefTeamId,
+    teamName: prefTeamName || prefTeam, // backward compat
+  });
   const [search, setSearch] = useState("");
   const [articles, setArticles] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -513,7 +535,9 @@ export default function Landing() {
 
     (async () => {
       try {
-        const r = await fetch(getApiUrl(`/api/f1/constructor-standings?season=current`));
+        const r = await fetch(
+          getApiUrl(`/api/f1/constructor-standings?season=current`)
+        );
         if (!r.ok) throw new Error(`f1 constructor-standings HTTP ${r.status}`);
         const j = await r.json();
 
@@ -627,8 +651,8 @@ export default function Landing() {
             <div className="flex items-center gap-2">
               {user ? (
                 <>
-                  {prefTeam && (
-                    <Link to={`/team/${encodeURIComponent(prefTeam)}`}>
+                  {myTeamHref ? (
+                    <Link to={myTeamHref}>
                       <button
                         className="px-3 py-2 rounded-lg border"
                         style={{ borderColor: "var(--line)" }}
@@ -636,7 +660,26 @@ export default function Landing() {
                         My Team
                       </button>
                     </Link>
+                  ) : (
+                    <Link to="/pick-team">
+                      <button
+                        className="px-3 py-2 rounded-lg border opacity-80"
+                        style={{ borderColor: "var(--line)" }}
+                        title="Pick your team to enable this"
+                      >
+                        My Team
+                      </button>
+                    </Link>
                   )}
+
+                  <Link to="/pick-team">
+                    <button
+                      className="px-3 py-2 rounded-lg border"
+                      style={{ borderColor: "var(--line)" }}
+                    >
+                      Manage Team
+                    </button>
+                  </Link>
                 </>
               ) : (
                 <>
