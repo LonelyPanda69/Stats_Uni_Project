@@ -632,18 +632,10 @@ export default function Landing() {
                         className="px-3 py-2 rounded-lg border"
                         style={{ borderColor: "var(--line)" }}
                       >
-                        My Teams
+                        My Team
                       </button>
                     </Link>
                   )}
-                  <Link to="/HomePage">
-                    <button
-                      className="px-3 py-2 rounded-lg text-white"
-                      style={{ background: "var(--accent)" }}
-                    >
-                      Dashboard
-                    </button>
-                  </Link>
                 </>
               ) : (
                 <>
@@ -653,14 +645,6 @@ export default function Landing() {
                       style={{ borderColor: "var(--line)" }}
                     >
                       Sign in
-                    </button>
-                  </Link>
-                  <Link to="/signup">
-                    <button
-                      className="px-3 py-2 rounded-lg text-white"
-                      style={{ background: "var(--accent)" }}
-                    >
-                      Sign up
                     </button>
                   </Link>
                 </>

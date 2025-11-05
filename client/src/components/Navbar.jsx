@@ -51,33 +51,35 @@ export default function Navbar() {
           </Link>
           <div className="navbar-divider"></div>
           <div className="navbar-links">
-            <Link 
-              to="/HomePage" 
-              className={`navbar-link ${isActive("/HomePage") ? "navbar-link-active" : ""}`}
-            >
-              Home
-            </Link>
-            <Link 
-              to="/afl" 
-              className={`navbar-link ${isActive("/afl") ? "navbar-link-active" : ""}`}
+            <Link
+              to="/afl"
+              className={`navbar-link ${
+                isActive("/afl") ? "navbar-link-active" : ""
+              }`}
             >
               AFL
             </Link>
-            <Link 
-              to="/nfl" 
-              className={`navbar-link ${isActive("/nfl") ? "navbar-link-active" : ""}`}
+            <Link
+              to="/nfl"
+              className={`navbar-link ${
+                isActive("/nfl") ? "navbar-link-active" : ""
+              }`}
             >
               NFL
             </Link>
-            <Link 
-              to="/nba" 
-              className={`navbar-link ${isActive("/nba") ? "navbar-link-active" : ""}`}
+            <Link
+              to="/nba"
+              className={`navbar-link ${
+                isActive("/nba") ? "navbar-link-active" : ""
+              }`}
             >
               NBA
             </Link>
-            <Link 
-              to="/f1" 
-              className={`navbar-link ${isActive("/f1") ? "navbar-link-active" : ""}`}
+            <Link
+              to="/f1"
+              className={`navbar-link ${
+                isActive("/f1") ? "navbar-link-active" : ""
+              }`}
             >
               F1
             </Link>
@@ -96,7 +98,9 @@ export default function Navbar() {
                   navigate(opt.value);
                   setQ("");
                 }}
-                placeholder={loading ? "Loading..." : "Search teams, players..."}
+                placeholder={
+                  loading ? "Loading..." : "Search teams, players..."
+                }
                 disabled={loading}
               />
             </div>
@@ -110,7 +114,10 @@ export default function Navbar() {
                 </div>
                 <span className="navbar-user-email">{user.email}</span>
               </div>
-              <button className="navbar-button navbar-button-outline" onClick={handleSignOut}>
+              <button
+                className="navbar-button navbar-button-outline"
+                onClick={handleSignOut}
+              >
                 Sign out
               </button>
             </div>
@@ -119,7 +126,10 @@ export default function Navbar() {
               <Link to="/login" className="navbar-button navbar-button-ghost">
                 Log in
               </Link>
-              <Link to="/signup" className="navbar-button navbar-button-primary">
+              <Link
+                to="/signup"
+                className="navbar-button navbar-button-primary"
+              >
                 Sign up
               </Link>
             </div>
