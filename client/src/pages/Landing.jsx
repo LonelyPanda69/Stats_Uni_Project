@@ -5,6 +5,7 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import React, { useState, useEffect, useMemo, useRef } from "react";
+import { getApiUrl } from "../lib/api.js";
 
 /* ========== Small UI atoms ========== */
 function SectionTitle({ children }) {

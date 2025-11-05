@@ -1,13 +1,14 @@
-// import { useEffect, useState } from "react";
-// import { useAuth } from "../context/AuthContext.jsx";
-// import { db } from "../lib/firebase.js";
-// import { doc, getDoc } from "firebase/firestore";
-// import {
-//   getAflLastResult,
-//   getAflStandings,
-//   getUpcomingFixtures,
-// } from "../adapters/aflAdapter.js";
-// import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { db } from "../lib/firebase.js";
+import { doc, getDoc } from "firebase/firestore";
+import {
+  getAflLastResult,
+  getAflStandings,
+  getUpcomingFixtures,
+} from "../adapters/aflAdapter.js";
+import { Link, useNavigate } from "react-router-dom";
+import { getApiUrl } from "../lib/api.js";
 
 // function HomePage() {
 //   const { user, prefSport, prefTeamId, prefTeamName } = useAuth();
@@ -44,19 +45,19 @@
 //     });
 //   }, [user]);
 
-//   useEffect(() => {
-//     fetch(`/api/afl/teams/${prefTeamId}`)
-//       .then((res) => {
-//         if (!res.ok) throw new Error("Failed to fetch pref afl team");
-//         return res.json();
-//       })
-//       .then((data) => {
-//         setTeam(data);
-//       })
-//       .catch((err) => {
-//         console.error("Error: ", err);
-//       });
-//   }, [prefTeamId]);
+  useEffect(() => {
+    fetch(getApiUrl(`/api/afl/teams/${prefTeamId}`))
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch pref afl team");
+        return res.json();
+      })
+      .then((data) => {
+        setTeam(data);
+      })
+      .catch((err) => {
+        console.error("Error: ", err);
+      });
+  }, [prefTeamId]);
 
 //   if (!user) return <p>Please Log in for a personalised homepage.</p>;
 //   if (!profile) return <p>Loading your homepage...</p>;

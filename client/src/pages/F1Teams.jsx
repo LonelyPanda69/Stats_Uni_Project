@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
+import { getApiUrl } from "../lib/api.js";
 
 function Panel({ title, children }) {
   return (
@@ -129,9 +130,9 @@ export default function F1() {
       try {
         setLoading(true);
         const [rStand, rMeta, rRaces] = await Promise.all([
-          fetch(`/api/f1/constructor-standings?season=current`),
-          fetch(`/api/f1/teams`),
-          fetch(`/api/f1/races?season=current`),
+          fetch(getApiUrl(`/api/f1/constructor-standings?season=current`)),
+          fetch(getApiUrl(`/api/f1/teams`)),
+          fetch(getApiUrl(`/api/f1/races?season=current`)),
         ]);
         if (!rStand.ok) throw new Error(`standings HTTP ${rStand.status}`);
         if (!rMeta.ok) throw new Error(`teams HTTP ${rMeta.status}`);
@@ -159,7 +160,7 @@ export default function F1() {
     (async () => {
       try {
         setNewsLoading(true);
-        const res = await fetch(`/api/news/f1`);
+        const res = await fetch(getApiUrl(`/api/news/f1`));
         if (!res.ok) throw new Error(`f1 news HTTP ${res.status}`);
         const data = await res.json();
         if (!alive) return;

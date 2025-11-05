@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle.jsx";
 import CompareTool from "../components/CompareTool.jsx";
+import { getApiUrl } from "../lib/api.js";
 
 // --- helper: treat AFC/NFC (and similar) as conferences, not teams
 function isConferenceEntry(t) {
@@ -407,7 +408,7 @@ export default function NFLTeams() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch("/api/nfl/teams");
+        const res = await fetch(getApiUrl("/api/nfl/teams"));
         if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
         const data = await res.json();
 
@@ -565,7 +566,7 @@ export default function NFLTeams() {
   useEffect(() => {
     (async () => {
       const r = await fetch(
-        `/api/nfl/league-stats?year=${new Date().getFullYear()}`
+        getApiUrl(`/api/nfl/league-stats?year=${new Date().getFullYear()}`)
       );
       if (r.ok) setLeague(await r.json());
     })();
@@ -614,7 +615,7 @@ export default function NFLTeams() {
 
   /* ---------- CompareTool data sources ---------- */
   const loadTeamsForCompare = async () => {
-    const res = await fetch("/api/nfl/teams");
+    const res = await fetch(getApiUrl("/api/nfl/teams"));
     if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.teams || [];
@@ -624,7 +625,7 @@ export default function NFLTeams() {
   const loadTeamStatsForCompare = async (id) => {
     const year = new Date().getFullYear(); // align with team page behaviour
     const res = await fetch(
-      `/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${year}`
+      getApiUrl(`/api/nfl/team-stats?id=${encodeURIComponent(id)}&year=${year}`)
     );
     if (!res.ok) throw new Error(`stats HTTP ${res.status}`);
     const json = await res.json();

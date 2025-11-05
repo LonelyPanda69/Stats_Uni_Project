@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { getApiUrl } from '../lib/api.js';
 
 export default function IndividualAflTeam() {
   const { id } = useParams();
@@ -13,7 +14,7 @@ export default function IndividualAflTeam() {
     setLoading(true);
     setError(null);
 
-    fetch(`/api/squiggle/teams/${id}`)
+    fetch(getApiUrl(`/api/squiggle/teams/${id}`))
       .then((res) => {
         if (!res.ok) throw new Error("Failed to fetch AFL team");
         return res.json();

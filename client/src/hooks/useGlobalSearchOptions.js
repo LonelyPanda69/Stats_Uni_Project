@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getApiUrl } from "../lib/api.js";
 
 export default function useGlobalSearchOptions() {
   const [options, setOptions] = useState([]);
@@ -10,7 +11,7 @@ export default function useGlobalSearchOptions() {
       try {
         setLoading(true);
         const tasks = [
-          fetch("/api/afl/teams")
+          fetch(getApiUrl("/api/afl/teams"))
             .then(async (r) => {
               if (!r.ok) throw new Error("afl");
               const arr = await r.json();
@@ -22,7 +23,7 @@ export default function useGlobalSearchOptions() {
               }));
             })
             .catch(() => []),
-          fetch("/api/nfl/teams")
+          fetch(getApiUrl("/api/nfl/teams"))
             .then(async (r) => {
               if (!r.ok) throw new Error("nfl");
               const arr = await r.json();
@@ -34,7 +35,7 @@ export default function useGlobalSearchOptions() {
               }));
             })
             .catch(() => []),
-          fetch("/api/nba/teams")
+          fetch(getApiUrl("/api/nba/teams"))
             .then(async (r) => {
               if (!r.ok) throw new Error("nba");
               const obj = await r.json();
@@ -47,7 +48,7 @@ export default function useGlobalSearchOptions() {
               }));
             })
             .catch(() => []),
-          fetch("/api/f1/teams")
+          fetch(getApiUrl("/api/f1/teams"))
             .then(async (r) => {
               if (!r.ok) throw new Error("f1");
               const obj = await r.json();
