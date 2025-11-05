@@ -93,7 +93,6 @@ export default function CompareTool({
     return () => {
       isMounted = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTeams]);
 
   // Load stats for A / B as they change
@@ -190,101 +189,102 @@ export default function CompareTool({
   }
 
   return (
-    <div className="compare-tool w-full max-w-5xl mx-auto">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
-        <div>
-          <h2 className="text-2xl font-extrabold">
-            {sport || "Compare Teams"}
-          </h2>
-          <p className="text-sm opacity-70">
-            Select two teams to compare side-by-side.
-          </p>
+    <div className="compare-tool w-full max-w-5xl mx-auto px-4 py-8">
+      {/* Header */}
+      <div className="mb-8">
+        <h2 className="text-2xl font-bold text-[var(--text)]">
+          {sport || "Compare Teams"}
+        </h2>
+      </div>
+
+      {/* Controls */}
+      <div className="mb-8 space-y-4">
+        {/* Team Selection */}
+        <div className="flex flex-col sm:flex-row gap-3 items-end justify-center">
+          <TeamSelect
+            teams={teams}
+            value={teamA}
+            onChange={setTeamA}
+            label="Team A"
+          />
+          <button
+            type="button"
+            className="px-4 py-3 text-xl text-[var(--muted)] hover:text-[var(--text)] transition-colors"
+            onClick={swapTeams}
+            title="Swap teams"
+          >
+            ⇄
+          </button>
+          <TeamSelect
+            teams={teams}
+            value={teamB}
+            onChange={setTeamB}
+            label="Team B"
+          />
         </div>
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-end">
-          <div className="flex gap-2">
-            <TeamSelect
-              teams={teams}
-              value={teamA}
-              onChange={setTeamA}
-              label="Team A"
-            />
-            <button
-              type="button"
-              className="px-3 py-2 rounded-lg border bg-white/70 hover:bg-white transition"
-              onClick={swapTeams}
-              title="Swap A and B"
-            >
-              ↔
-            </button>
-            <TeamSelect
-              teams={teams}
-              value={teamB}
-              onChange={setTeamB}
-              label="Team B"
-            />
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              placeholder="Filter metrics…"
-              value={metricFilter}
-              onChange={(e) => setMetricFilter(e.target.value)}
-              className="border rounded-lg px-3 py-2 bg-white/70 shadow-sm focus:outline-none"
-            />
-            <select
-              className="border rounded-lg px-3 py-2 bg-white/70 shadow-sm focus:outline-none"
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value)}
-              title="Sort metrics"
-            >
-              <option value="none">Sort: Default</option>
-              <option value="diff">Sort: Largest difference</option>
-              <option value="a-b">Sort: Team A advantage</option>
-              <option value="b-a">Sort: Team B advantage</option>
-            </select>
-          </div>
+        
+        {/* Filter and Sort */}
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <input
+            type="text"
+            placeholder="Filter metrics..."
+            value={metricFilter}
+            onChange={(e) => setMetricFilter(e.target.value)}
+            className="border border-[var(--line)] rounded px-3 py-2 bg-[var(--bg)] text-[var(--text)] placeholder-[var(--muted)] focus:outline-none focus:border-[var(--brand)] transition-colors"
+          />
+          <select
+            className="border border-[var(--line)] rounded px-3 py-2 bg-[var(--bg)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)] transition-colors cursor-pointer"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value)}
+          >
+            <option value="none">Default Order</option>
+            <option value="diff">By Difference</option>
+            <option value="a-b">Team A Advantage</option>
+            <option value="b-a">Team B Advantage</option>
+          </select>
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-md bg-red-50 text-red-700 text-sm mb-3">
+        <div className="p-3 rounded bg-red-500/10 border border-red-500/30 text-red-400 text-sm mb-6">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
-        <TeamCard
-          team={teamAInfo}
-          loading={loading && !statsA}
-          subtitle="Team A"
-        />
-        <div className="hidden sm:block" />
-        <TeamCard
-          team={teamBInfo}
-          loading={loading && !statsB}
-          subtitle="Team B"
-          align="right"
-        />
-      </div>
-
+      {/* Comparison Table */}
       <div className="overflow-x-auto">
-        <table className="min-w-full border-separate border-spacing-y-2">
+        <table className="min-w-full border-separate border-spacing-y-1">
           <thead>
-            <tr className="text-left text-xs uppercase tracking-wider opacity-60">
-              <th className="px-2 py-1">Metric</th>
-              <th className="px-2 py-1 w-2/5">{teamAInfo?.name || "Team A"}</th>
-              <th className="px-2 py-1 w-2/5 text-right">
-                {teamBInfo?.name || "Team B"}
+            <tr>
+              <th className="px-3 py-2 text-left"></th>
+              <th className="px-3 py-2 w-2/5">
+                <TeamCard
+                  team={teamAInfo}
+                  loading={loading && !statsA}
+                  subtitle="Team A"
+                  align="middle"
+                />
               </th>
+              <th className="px-3 py-2 w-2/5">
+                <TeamCard
+                  team={teamBInfo}
+                  loading={loading && !statsB}
+                  subtitle="Team B"
+                  align="middle"
+                />
+              </th>
+            </tr>
+            <tr className="text-xs uppercase text-[var(--muted)]">
+              <th className="px-3 py-2 text-left">Metric</th>
+              <th className="px-3 py-2 w-2/5 text-left"></th>
+              <th className="px-3 py-2 w-2/5 text-right"></th>
             </tr>
           </thead>
           <tbody>
             {metricKeys.length === 0 && (
               <tr>
-                <td className="px-2 py-3 text-sm opacity-70" colSpan={3}>
-                  {loading
-                    ? "Loading metrics…"
-                    : "No comparable metrics found."}
+                <td className="px-3 py-6 text-center text-[var(--muted)] text-sm" colSpan={3}>
+                  {loading ? "Loading..." : "No metrics found"}
                 </td>
               </tr>
             )}
@@ -292,25 +292,24 @@ export default function CompareTool({
               const meta = metricMeta[key] || {};
               const label = meta.label || niceLabel(key);
               const fmt = meta.fmt || defaultFmt;
-              const invert = !!meta.invert; // if lower is better
+              const invert = !!meta.invert;
               const aVal = statsA?.[key];
               const bVal = statsB?.[key];
               const [aPct, bPct] = barPercents(aVal, bVal);
               const aText = fmt(aVal);
               const bText = fmt(bVal);
 
-              // Winner pill (ignores invert for the bar but indicates better side)
               const aNum = typeof aVal === "number" ? aVal : Number(aVal);
               const bNum = typeof bVal === "number" ? bVal : Number(bVal);
               const aBetter = invert ? aNum < bNum : aNum > bNum;
               const bBetter = invert ? bNum < aNum : bNum > aNum;
 
               return (
-                <tr key={key} className="align-middle">
-                  <td className="px-2 py-2 text-sm font-medium whitespace-nowrap">
+                <tr key={key} className="hover:bg-[var(--panel)] transition-colors">
+                  <td className="px-3 py-3 text-sm text-[var(--text)] whitespace-nowrap">
                     {label}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-3">
                     <BarRow
                       valueText={aText}
                       percent={aPct}
@@ -325,9 +324,9 @@ export default function CompareTool({
                         align="left"
                       />
                     )}
-                    {aBetter && <Pill className="mt-1">Better</Pill>}
+                    {aBetter && <Pill className="mt-1.5">Better</Pill>}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-3">
                     <BarRow
                       valueText={bText}
                       percent={bPct}
@@ -343,7 +342,7 @@ export default function CompareTool({
                       />
                     )}
                     {bBetter && (
-                      <Pill className="mt-1 float-right">Better</Pill>
+                      <Pill className="mt-1.5 float-right">Better</Pill>
                     )}
                   </td>
                 </tr>
@@ -368,10 +367,10 @@ CompareTool.propTypes = {
 // --- subcomponents -----------------------------------------------------------
 function TeamSelect({ teams, value, onChange, label }) {
   return (
-    <label className="flex flex-col text-sm font-medium">
-      <span className="mb-1">{label}</span>
+    <label className="flex flex-col flex-1 min-w-[200px]">
+      <span className="text-xs text-[var(--muted)] mb-1">{label}</span>
       <select
-        className="border rounded-lg px-3 py-2 bg-white/70 shadow-sm focus:outline-none"
+        className="border border-[var(--line)] rounded px-4 py-3 text-base bg-[var(--bg)] text-[var(--text)] focus:outline-none focus:border-[var(--brand)] cursor-pointer"
         value={value || ""}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -392,19 +391,11 @@ function TeamSelect({ teams, value, onChange, label }) {
 
 function TeamCard({ team, subtitle, loading, align = "left" }) {
   return (
-    <div className="p-4 rounded-2xl border bg-white/70 shadow-sm">
-      <div
-        className={`text-xs uppercase tracking-wide opacity-60 ${
-          align === "right" ? "text-right" : ""
-        }`}
-      >
+    <div className="p-4 border-b border-[var(--line)]">
+      <div className="text-xs text-[var(--muted)] mb-2 text-center">
         {subtitle}
       </div>
-      <div
-        className={`flex items-center gap-3 mt-1 ${
-          align === "right" ? "justify-end" : ""
-        }`}
-      >
+      <div className="flex items-center justify-center gap-3">
         {team?.logo ? (
           <img
             src={team.logo}
@@ -412,9 +403,15 @@ function TeamCard({ team, subtitle, loading, align = "left" }) {
             className="w-10 h-10 object-contain"
           />
         ) : (
-          <div className="w-10 h-10 rounded bg-gray-200" />
+          <div className="w-10 h-10 bg-[var(--panel)] flex items-center justify-center">
+            {loading ? (
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[var(--brand)]"></div>
+            ) : (
+              <span className="text-[var(--muted)]">?</span>
+            )}
+          </div>
         )}
-        <div className="text-lg font-bold">
+        <div className="text-lg font-medium text-[var(--text)]">
           {team?.name || (loading ? "Loading…" : "—")}
         </div>
       </div>
@@ -423,14 +420,13 @@ function TeamCard({ team, subtitle, loading, align = "left" }) {
 }
 
 function BarRow({ valueText, percent, flip = false, align = "left" }) {
-  // flip=true means visually emphasize smaller values as "better"
   const pct = Math.max(0, Math.min(100, percent || 0));
   const width = `${pct}%`;
   const dir = align === "right" ? "flex-row-reverse" : "flex-row";
   const bar = (
-    <div className="w-full h-2 rounded bg-gray-200 overflow-hidden">
+    <div className="w-full h-1.5 bg-[var(--line)] overflow-hidden">
       <div
-        className="h-full rounded bg-emerald-500"
+        className="h-full bg-[var(--brand)]"
         style={{ width }}
         aria-hidden
       />
@@ -439,10 +435,9 @@ function BarRow({ valueText, percent, flip = false, align = "left" }) {
   return (
     <div className={`flex ${dir} items-center gap-2 text-sm`}>
       {bar}
-      <span className="tabular-nums min-w-[3ch] text-right">
+      <span className="tabular-nums min-w-[4ch] text-[var(--text)]">
         {valueText ?? "—"}
       </span>
-      {flip && <span className="text-[10px] opacity-60">(lower better)</span>}
     </div>
   );
 }
@@ -450,9 +445,9 @@ function BarRow({ valueText, percent, flip = false, align = "left" }) {
 function Pill({ children, className = "" }) {
   return (
     <span
-      className={`inline-block text-[10px] px-2 py-0.5 rounded-full border bg-white/70 ${className}`}
+      className={`inline-block text-[10px] px-2 py-0.5 text-[var(--ok)] ${className}`}
     >
-      {children}
+      ✓ {children}
     </span>
   );
 }
@@ -460,25 +455,13 @@ function Pill({ children, className = "" }) {
 function DeltaLine({ a, b, invert = false, align = "left" }) {
   const diff = a - b;
   const abs = Math.abs(diff);
-  const sign = diff === 0 ? "=" : diff > 0 ? "+" : "-";
-  const better = invert
-    ? diff < 0
-      ? "A"
-      : diff > 0
-      ? "B"
-      : "="
-    : diff > 0
-    ? "A"
-    : diff < 0
-    ? "B"
-    : "=";
+  const sign = diff === 0 ? "" : diff > 0 ? "+" : "−";
   const justify = align === "right" ? "justify-end" : "";
+  
   return (
-    <div className={`flex ${justify} text-[11px] opacity-70 mt-1`}>
+    <div className={`flex ${justify} text-[10px] text-[var(--muted)] mt-1`}>
       <span className="font-mono">
-        Δ: {sign}
-        {abs.toFixed(2)}{" "}
-        {better !== "=" && <em className="not-italic">({better} better)</em>}
+        {sign}{abs.toFixed(1)}
       </span>
     </div>
   );
