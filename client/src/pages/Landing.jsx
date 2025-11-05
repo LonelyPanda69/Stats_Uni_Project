@@ -658,9 +658,9 @@ export default function Landing() {
       {/* ===== Header (auth-aware) ===== */}
       <header className="w-full pt-6 pb-3">
         <CardShell className="mx-0">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            {/* left: logo + date + title */}
-            <div className="flex items-center gap-4">
+          <div className="flex items-center justify-center gap-3 flex-wrap">
+            {/* logo + date + title - centered */}
+            <div className="flex flex-col items-center gap-4 flex-1">
               <img
                 src="StatnerdsLogo.png"
                 alt="StatNerds"
@@ -722,54 +722,54 @@ export default function Landing() {
                   </>
                 )}
               </div>
-            </div>
 
-            {/* right: actions */}
-            <div className="flex items-center gap-2">
-              {user ? (
-                <>
-                  {myTeamHref ? (
-                    <Link to={myTeamHref}>
+              {/* actions below - centered */}
+              <div className="flex items-center justify-center gap-2 mt-4">
+                {user ? (
+                  <>
+                    {myTeamHref ? (
+                      <Link to={myTeamHref}>
+                        <button
+                          className="px-3 py-2 rounded-lg border"
+                          style={{ borderColor: "var(--line)" }}
+                        >
+                          My Team
+                        </button>
+                      </Link>
+                    ) : (
+                      <Link to="/pick-team">
+                        <button
+                          className="px-3 py-2 rounded-lg border opacity-80"
+                          style={{ borderColor: "var(--line)" }}
+                          title="Pick your team to enable this"
+                        >
+                          My Team
+                        </button>
+                      </Link>
+                    )}
+
+                    <Link to="/pick-team">
                       <button
                         className="px-3 py-2 rounded-lg border"
                         style={{ borderColor: "var(--line)" }}
                       >
-                        My Team
+                        Manage Team
                       </button>
                     </Link>
-                  ) : (
-                    <Link to="/pick-team">
+                  </>
+                ) : (
+                  <>
+                    <Link to="/login">
                       <button
-                        className="px-3 py-2 rounded-lg border opacity-80"
+                        className="px-3 py-2 rounded-lg border"
                         style={{ borderColor: "var(--line)" }}
-                        title="Pick your team to enable this"
                       >
-                        My Team
+                        Sign in
                       </button>
                     </Link>
-                  )}
-
-                  <Link to="/pick-team">
-                    <button
-                      className="px-3 py-2 rounded-lg border"
-                      style={{ borderColor: "var(--line)" }}
-                    >
-                      Manage Team
-                    </button>
-                  </Link>
-                </>
-              ) : (
-                <>
-                  <Link to="/login">
-                    <button
-                      className="px-3 py-2 rounded-lg border"
-                      style={{ borderColor: "var(--line)" }}
-                    >
-                      Sign in
-                    </button>
-                  </Link>
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
         </CardShell>
