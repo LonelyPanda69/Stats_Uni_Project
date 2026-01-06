@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
 import { getApiUrl } from "../lib/api.js";
+import { getAflStandings } from "../adapters/aflAdapter.js";
 
 function Panel({ title, children }) {
   return (
@@ -45,6 +46,7 @@ function LadderRow({ idx, team }) {
 export default function AFL() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
+  const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
 
@@ -58,8 +60,9 @@ export default function AFL() {
         const data = await res.json(); 
         if (!alive) return;
 
-        const shuffled = [...(Array.isArray(data) ? data : [])].sort(() => Math.random() - 0.5);
-        setTeams(shuffled);
+        const list = Array.isArray(data?.teams) ? data.teams : data;
+        const alphSorted = [...list].sort((a, b) => a.name.localeCompare(b.name));
+        setTeams(alphSorted);
       } catch (e) {
         if (alive) setErr(e.message || "Failed to load AFL teams");
       } finally {
@@ -68,6 +71,41 @@ export default function AFL() {
     })();
     return () => { alive = false; };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const list = await getAflStandings();
+        if (alive) setStandings(list);
+      } catch (e) {
+        console.error("Failed to load AFL standings:", e);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const ladderTeams = useMemo(() => {
+    if (!teams.length || !standings.length) return teams;
+
+    const teamByName = Object.fromEntries(
+      teams.map((t) => [t.name.toLowerCase(), t])
+    );
+
+    return [...standings]
+      .sort((a, b) => a.rank - b.rank)
+      .map((s) => {
+        const t = teamByName[s.team.toLowerCase()];
+        if (!t) return null;
+        return {
+          ...t,
+          ladder: s,
+        };
+      })
+      .filter(Boolean);
+  }, [teams, standings]);
 
   // simple stats for the Stats tab
   const totalTeams = teams.length;
@@ -100,7 +138,7 @@ export default function AFL() {
       {/* same 3-col grid*/}
       <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
         {/* LEFT: Recent*/}
-        <Panel title="Recent">
+        <Panel title="Upcoming Fixtures">
           <div style={{ opacity: 0.7 }}>No fixtures today.</div>
         </Panel>
 
@@ -129,10 +167,10 @@ export default function AFL() {
         {/* RIGHT: Leaderboard */}
         <Panel title="Leaderboard">
           <div style={{ paddingRight: 4 }}>
-            {teams.map((t, i) => (
+            {ladderTeams.map((t) => (
               <LadderRow
                 key={t.id}
-                idx={i + 1}
+                idx={t.ladder?.rank}
                 team={t}
               />
             ))}
