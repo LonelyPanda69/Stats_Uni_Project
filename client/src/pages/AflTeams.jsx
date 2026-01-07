@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
 import { getApiUrl } from "../lib/api.js";
-import { getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
+import { getAflStandings, getUpcomingFixtures, getAflUpcomingGames } from "../adapters/aflAdapter.js";
 
 function Panel({ title, children }) {
   return (
@@ -111,25 +111,25 @@ export default function AFL() {
       .filter(Boolean);
   }, [teams, standings]);
 
-  const fixtureTeamId = ladderTeams[0]?.id;
 
   useEffect(() => {
-    if(!fixtureTeamId) return;
     let alive = true;
+
     (async () => {
       try {
         setFixtureErr("");
-        const list = await getUpcomingFixtures(fixtureTeamId);
-        if (alive) setFixtures(list);
-
+        const list = await getAflUpcomingGames(5); // league-wide
+        if (alive) setFixtures(list || []);
       } catch (e) {
-        if (alive) setFixtureErr(e.message || "Failed to load fixtures");
+        if (alive) setFixtureErr(e.message || "Failed to load upcoming games");
       }
     })();
+
     return () => {
       alive = false;
     };
-  }, [fixtureTeamId]);
+  }, []);
+
 
   // simple stats for the Stats tab
   const totalTeams = teams.length;

@@ -104,4 +104,34 @@ export async function getUpcomingFixtures(teamId) {
         console.error("Error fetching AFL fixtures: ", err.message);
         return null;
     }
+
+    
+}
+
+export async function getAflUpcomingGames(limit = 5) {
+  const year = new Date().getFullYear();
+
+  const res = await axios.get(
+    "http://localhost:5000/api/squiggle/games",
+    {
+      params: {
+        year,
+        complete: "!100",
+      },
+    }
+  );
+
+  const games = res.data?.games || [];
+  if (games.length === 0) return [];
+
+  games.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  return games.slice(0, limit).map((game) => ({
+    id: game.id,
+    date: game.date,
+    round: game.round,
+    venue: game.venue || "TBC",
+    hteam: game.hteam,
+    ateam: game.ateam,
+  }));
 }
