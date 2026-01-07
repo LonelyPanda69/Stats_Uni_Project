@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
 import { getApiUrl } from "../lib/api.js";
-import { getAflStandings } from "../adapters/aflAdapter.js";
+import { getAflStandings, getUpcomingFixtures } from "../adapters/aflAdapter.js";
 
 function Panel({ title, children }) {
   return (
@@ -49,6 +49,10 @@ export default function AFL() {
   const [standings, setStandings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState("");
+
+  const [fixtures, setFixtures] = useState([]);
+  const [fixtureErr, setFixtureErr] = useState("");
+  
 
   useEffect(() => {
     let alive = true;
@@ -107,6 +111,26 @@ export default function AFL() {
       .filter(Boolean);
   }, [teams, standings]);
 
+  const fixtureTeamId = ladderTeams[0]?.id;
+
+  useEffect(() => {
+    if(!fixtureTeamId) return;
+    let alive = true;
+    (async () => {
+      try {
+        setFixtureErr("");
+        const list = await getUpcomingFixtures(fixtureTeamId);
+        if (alive) setFixtures(list);
+
+      } catch (e) {
+        if (alive) setFixtureErr(e.message || "Failed to load fixtures");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [fixtureTeamId]);
+
   // simple stats for the Stats tab
   const totalTeams = teams.length;
   const withLogo = useMemo(() => teams.filter(t => !!t.logo).length, [teams]);
@@ -138,9 +162,53 @@ export default function AFL() {
       {/* same 3-col grid*/}
       <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
         {/* LEFT: Recent*/}
-        <Panel title="Upcoming Fixtures">
-          <div style={{ opacity: 0.7 }}>No fixtures today.</div>
+        <Panel title="Upcoming Games">
+          {fixtureErr && <div style={{ color: "tomato" }}>{fixtureErr}</div>}
+
+          {!fixtureErr && fixtures.length === 0 && (
+            <div style={{ opacity: 0.7 }}>No upcoming games found.</div>
+          )}
+
+          {!fixtureErr && fixtures.length > 0 && (
+            <div>
+              {fixtures.map((g, i) => (
+                <div
+                  key={`${g.date}-${i}`}
+                  style={{
+                    padding: "8px 0",
+                    borderBottom: "1px solid #222",
+                  }}
+                >
+                  <div style={{ fontSize: 12, opacity: 0.7 }}>
+                    Round {g.round} • {new Date(g.date).toLocaleDateString()}
+                  </div>
+
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      gap: 8,
+                      marginTop: 4,
+                    }}
+                  >
+                    <div style={{ flex: 1, textAlign: "right" }}>
+                      <strong>{g.ateam}</strong>
+                    </div>
+                    <div style={{ width: 18, textAlign: "center" }}>vs</div>
+                    <div style={{ flex: 1 }}>
+                      <strong>{g.hteam}</strong>
+                    </div>
+                  </div>
+
+                  <div style={{ fontSize: 12, opacity: 0.6, marginTop: 2 }}>
+                    {g.venue}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Panel>
+
 
         {/* CENTER*/}
         {tab === "home" ? (
