@@ -77,7 +77,8 @@ async function fetchNews({ pageSize = 12, q = "", language = "en" } = {}) {
     params.set("language", language);
     if (q && q.trim()) params.set("q", q);
 
-    const url = `https://newsapi.org/v2/top-headlines?${params.toString()}&apiKey=${NEWS_API_KEY}`;
+    const endpoint = q ? "everything" : "top-headlines";
+    const url = `https://newsapi.org/v2/${endpoint}?${params.toString()}&apiKey=${NEWS_API_KEY}`;
     const response = await axios.get(url, { validateStatus: () => true });
 
     if (response.status < 200 || response.status >= 300) {
@@ -96,6 +97,67 @@ async function fetchNews({ pageSize = 12, q = "", language = "en" } = {}) {
     cache.set(key, articles);
     return articles;
 }
+
+export async function fetchAflNews({ pageSize = 5 } = {}) {
+  if (!NEWS_API_KEY) throw new Error("NEWS_API_KEY is not defined in .env");
+
+  const key = `newsapi:afl:${pageSize}`;
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const params = new URLSearchParams();
+  params.set(
+    "q",
+    '"AFL" OR "Australian Football League" OR "Aussie Rules"'
+    + ' -crime -violence -court -trial -law -politics -election -health'
+  );
+  params.set("pageSize", String(pageSize * 3));
+  params.set("language", "en");
+  params.set("sortBy", "publishedAt");
+  params.set(
+    "domains",
+    "afl.com.au,foxsports.com.au,theroar.com.au,abc.net.au"
+  );
+
+  const url = `https://newsapi.org/v2/everything?${params.toString()}&apiKey=${NEWS_API_KEY}`;
+  const response = await axios.get(url, { validateStatus: () => true });
+
+  if (response.status < 200 || response.status >= 300) {
+    throw new Error(`newsapi everything HTTP ${response.status}`);
+  }
+
+  const AFL_KEYWORDS = [
+    "afl",
+    "australian football",
+    "aussie rules",
+    "premiership",
+    "round",
+    "ladder",
+    "finals",
+    "grand final",
+    "brownlow",
+  ];
+
+  const articles = (response.data?.articles || [])
+    .filter((a) => {
+      const text = `${a.title} ${a.description || ""}`.toLowerCase();
+      return AFL_KEYWORDS.some((k) => text.includes(k));
+    })
+    .slice(0, pageSize)
+    .map((article) => ({
+      title: article.title,
+      description: article.description,
+      url: article.url,
+      source: article.source?.name || "Unknown",
+      image: article.urlToImage,
+      publishedAt: article.publishedAt,
+    }));
+
+  cache.set(key, articles, 1800);
+  return articles;
+}
+
+
 
 // ============================================
 // NBA NEWS (ESPN RSS)

@@ -135,3 +135,10 @@ export async function getAflUpcomingGames(limit = 5) {
     ateam: game.ateam,
   }));
 }
+
+export async function getAflNews(limit = 5) {
+  const res = await axios.get(
+    `http://localhost:5000/api/squiggle/news?pageSize=${limit}`
+  );
+  return res.data?.news || [];
+}

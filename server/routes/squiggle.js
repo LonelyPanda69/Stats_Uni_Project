@@ -1,6 +1,7 @@
 import express from "express";
 import axios from "axios";
 import NodeCache from "node-cache";
+import { fetchAflNews } from "./news.js";
 
 const router = express.Router();
 const cache = new NodeCache({ stdTTL: 3600 }); //1 hour
@@ -167,5 +168,16 @@ router.get('/fixture/:teamId', async (req, res) => {
         res.status(500).json({ error: 'Failed to fetch fixtures from Squiggle' });
     }
 })
+
+router.get("/news", async (req, res) => {
+    try {
+        const pageSize = Number(req.query.pageSize) || 5;
+        const news = await fetchAflNews({ pageSize});
+        res.json({ news });
+    } catch (err) {
+        console.error("AFL news error: ", err.message);
+        res.status(500).json({ error: "Failed to fetch AFL news" });
+    }
+});
 
 export default router;
