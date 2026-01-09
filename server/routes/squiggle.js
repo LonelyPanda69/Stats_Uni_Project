@@ -112,32 +112,39 @@ router.get('/games', async (req, res) => {
     }
 })
 
-router.get('/standings', async (req, res) => {
-    const today = new Date().toISOString().split("T")[0];
-    const cacheKey = `standings_${today}`;  
-    try {
-        const cached = cache.get(cacheKey);
-        if(cached) {
-            console.log(`serving from cache: ${cacheKey}`)
-            return res.json(cached);
-        }
-        const url = new URL('https://api.squiggle.com.au/?q=standings')
-        
-        const response = await axios.get(url.toString(), {
-            headers: {
-                'User-Agent': 'StatNerds Uni Project (crabbrex@gmail.com)'
-            }
-        });
+router.get("/standings", async (req, res) => {
+  const year = Number(req.query.year) || new Date().getFullYear();
+  const cacheKey = `standings_${year}`;
 
-        cache.set(cacheKey, response.data);
-        console.log(`Cached new result: ${cacheKey}`);
-        res.json(response.data);
-
-    } catch (err) {
-        console.error("Error fetch AFL games:", err.message);
-        res.status(500).json({ error: 'Failed to fetch games from Squiggle' });
+  try {
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      console.log(`serving from cache: ${cacheKey}`);
+      return res.json(cached);
     }
-})
+
+    const url = new URL("https://api.squiggle.com.au/");
+    url.searchParams.set("q", "standings");
+    url.searchParams.set("year", year);
+
+    console.log("Squiggle standings URL:", url.toString());
+
+    const response = await axios.get(url.toString(), {
+      headers: {
+        "User-Agent": "StatNerds Uni Project (crabbrex@gmail.com)",
+      },
+    });
+
+    cache.set(cacheKey, response.data);
+    console.log(`Cached new standings: ${cacheKey}`);
+
+    res.json(response.data);
+  } catch (err) {
+    console.error("Error fetching AFL standings:", err.message);
+    res.status(500).json({ error: "Failed to fetch standings from Squiggle" });
+  }
+});
+
 
 router.get('/fixture/:teamId', async (req, res) => {
     const { teamId } = req.params;

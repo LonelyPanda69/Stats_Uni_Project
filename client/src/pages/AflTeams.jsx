@@ -15,7 +15,7 @@ function Panel({ title, children }) {
 
 function LadderRow({ idx, team }) {
   // squiggle returns logo path without domain
-  const logoSrc = team.logo ? `https://squiggle.com.au${team.logo}` : null;
+  const logoSrc = getAflLogoSrc(team);
   return (
     <Link to={`/afl/team/${team.id}`} style={{ textDecoration: "none", color: "inherit" }}>
       <div
@@ -43,6 +43,15 @@ function LadderRow({ idx, team }) {
   );
 }
 
+function getAflLogoSrc(team) {
+  if (!team?.logo) return null;
+
+  if (team.logo.startsWith("http")) return team.logo;
+
+  return `https://squiggle.com.au${team.logo}`;
+}
+
+
 export default function AFL() {
   const [tab, setTab] = useState("home");
   const [teams, setTeams] = useState([]);
@@ -56,7 +65,52 @@ export default function AFL() {
   const [news, setNews] = useState([]);
   const [newsErr, setNewsErr] = useState("");
 
-  
+  const [ladder, setLadder] = useState([]);
+  const [teamMap, setTeamMap] = useState({});
+  const [ladderErr, setLadderErr] = useState("");
+
+  const CURRENT_YEAR = new Date().getFullYear();
+  const [seasonYear, setSeasonYear] = useState(CURRENT_YEAR);
+
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        setLadderErr("");
+        const year = new Date().getFullYear();
+
+        const [rTeams, rLadder] = await Promise.all([
+          fetch(getApiUrl("/api/afl/teams")),
+          fetch(getApiUrl(`/api/afl/ladder?year=${year}`)),
+        ]);
+
+        if (!rTeams.ok) throw new Error(`teams HTTP ${rTeams.status}`);
+        if (!rLadder.ok) throw new Error(`ladder HTTP ${rLadder.status}`);
+
+        const teamsJson = await rTeams.json();
+        const ladderJson = await rLadder.json();
+
+        const teams = Array.isArray(teamsJson?.teams) ? teamsJson.teams : (Array.isArray(teamsJson) ? teamsJson : []);
+        const ladderRows = Array.isArray(ladderJson?.ladder) ? ladderJson.ladder : (Array.isArray(ladderJson) ? ladderJson : []);
+
+        const map = Object.fromEntries(teams.map(t => [String(t.id), t]));
+
+        const withTeams = ladderRows.map(r => ({
+          ...r,
+          _team: map[String(r.teamId ?? r.id ?? r.team_id)] || null,
+        }));
+
+        if (!alive) return;
+        setTeamMap(map);
+        setLadder(withTeams);
+      } catch (e) {
+        if (alive) setLadderErr(e.message || "Failed to load AFL ladder");
+      }
+    })();
+    return () => { alive = false; };
+  }, []);
+
 
   useEffect(() => {
     let alive = true;
@@ -84,7 +138,7 @@ export default function AFL() {
     let alive = true;
     (async () => {
       try {
-        const list = await getAflStandings();
+        const list = await getAflStandings(seasonYear);
         if (alive) setStandings(list);
       } catch (e) {
         console.error("Failed to load AFL standings:", e);
@@ -93,7 +147,7 @@ export default function AFL() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [seasonYear]);
 
   const ladderTeams = useMemo(() => {
     if (!teams.length || !standings.length) return teams;
@@ -114,6 +168,101 @@ export default function AFL() {
       })
       .filter(Boolean);
   }, [teams, standings]);
+
+  const league = useMemo(() => {
+    const rows = Array.isArray(ladderTeams) ? ladderTeams : [];
+    if (rows.length === 0) return null;
+
+    const num = (v) => Number(v ?? 0) || 0;
+    const sum = (a) => a.reduce((s, x) => s + x, 0);
+
+    const totalPointsFor = sum(
+      rows.map(t => num(t.ladder?.points_for))
+    );
+
+    const totalPointsAgainst = sum(
+      rows.map(t => num(t.ladder?.points_against))
+    );
+
+    const totalGames = sum(
+      rows.map(t => num(t.ladder?.played))
+    ) / 2;
+
+    const teamPFPerGame = rows.map(t => {
+      const played = num(t.ladder?.played);
+      return played > 0 ? num(t.ladder?.points_for) / played : 0;
+    });
+
+    const teamPAPerGame = rows.map(t => {
+      const played = num(t.ladder?.played);
+      return played > 0 ? num(t.ladder?.points_against) / played : 0;
+    });
+
+    const avgPF = sum(teamPFPerGame) / rows.length;
+    const avgPA = sum(teamPAPerGame) / rows.length;
+
+    const teamMarginsPerGame = rows.map(t => {
+      const played = num(t.ladder?.played);
+      if (played === 0) return 0;
+
+      const marginTotal =
+        Math.abs(
+          num(t.ladder?.points_for) -
+          num(t.ladder?.points_against)
+        );
+
+      return marginTotal / played;
+    });
+
+    const avgMargin = sum(teamMarginsPerGame) / rows.length;
+
+    const bestOffense = [...rows]
+      .filter(t => num(t.ladder?.played) > 0)
+      .sort(
+        (a, b) =>
+          num(b.ladder?.points_for) / num(b.ladder?.played) -
+          num(a.ladder?.points_for) / num(a.ladder?.played)
+      )
+      .slice(0, 5)
+      .map(t => ({
+        team: t,
+        value: num(t.ladder?.points_for) / num(t.ladder?.played),
+      }));
+
+    const bestDefense = [...rows]
+      .filter(t => num(t.ladder?.played) > 0)
+      .sort(
+        (a, b) =>
+          num(a.ladder?.points_against) / num(a.ladder?.played) -
+          num(b.ladder?.points_against) / num(b.ladder?.played)
+      )
+      .slice(0, 5)
+      .map(t => ({
+        team: t,
+        value: num(t.ladder?.points_against) / num(t.ladder?.played),
+      }));
+
+    const bestPct = [...rows]
+      .sort(
+        (a, b) =>
+          num(b.ladder?.percentage) -
+          num(a.ladder?.percentage)
+      )
+      .slice(0, 5)
+      .map(t => ({
+        team: t,
+        value: num(t.ladder?.percentage),
+      }));
+
+    return {
+      avgPF,
+      avgPA,
+      avgMargin,
+      bestOffense,
+      bestDefense,
+      bestPct,
+    };
+  }, [ladderTeams]);
 
 
   useEffect(() => {
@@ -242,6 +391,87 @@ export default function AFL() {
     );
   }
 
+  function StatCard({ label, value, suffix = "", sub }) {
+    return (
+      <div
+        style={{
+          border: "1px solid #222",
+          borderRadius: 10,
+          padding: 12,
+          background: "#0b1220",
+          minWidth: 140,
+        }}
+      >
+        <div style={{ fontSize: 12, opacity: 0.75 }}>{label}</div>
+        <div style={{ fontSize: 20, fontWeight: 700 }}>
+          {value == null ? "—" : `${value}${suffix}`}
+        </div>
+        {sub ? <div style={{ fontSize: 12, opacity: 0.7, marginTop: 4 }}>{sub}</div> : null}
+      </div>
+    );
+  }
+
+  function TeamCell({ team, linkBase = "/afl/team" }) {
+    const logoSrc = getAflLogoSrc(team);
+    if (!team) return <span>—</span>;
+    return (
+      <Link
+        to={`${linkBase}/${team.id}`}
+        style={{ color: "inherit", textDecoration: "none", display: "flex", alignItems: "center", gap: 8 }}
+        title={team.name}
+      >
+        {logoSrc ? (
+          <img
+            src={logoSrc}
+            alt={team.name}
+            width={18}
+            height={18}
+            style={{ objectFit: "contain", borderRadius: 4 }}
+          />
+        ) : (
+          <span style={{ width: 18 }} />
+        )}
+        <strong style={{ fontSize: 14, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {team.name}
+        </strong>
+      </Link>
+    );
+  }
+
+  function MiniTable({ title, rows, valueKey, suffix = "", valueFmt }) {
+    return (
+      <section style={{ border: "1px solid #222", borderRadius: 10, overflow: "hidden" }}>
+        <div style={{ background: "#0f172a", padding: "10px 12px", fontWeight: 700 }}>{title}</div>
+        <div>
+          {rows.map((r, i) => (
+            <div
+              key={`${title}-${r?.team?.id ?? i}`}
+              style={{
+                display: "grid",
+                gridTemplateColumns: "28px 1fr auto",
+                gap: 10,
+                alignItems: "center",
+                padding: "8px 12px",
+                borderTop: "1px solid #111",
+              }}
+            >
+              <div style={{ width: 22, height: 22, borderRadius: 6, background: "#222", display: "grid", placeItems: "center", fontSize: 12 }}>
+                {i + 1}
+              </div>
+              <TeamCell team={r.team} />
+              <div style={{ fontVariantNumeric: "tabular-nums" }}>
+                {r.value == null
+                  ? "—"
+                  : valueFmt
+                  ? valueFmt(r.value)
+                  : r.value}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
 
 
 
@@ -271,6 +501,28 @@ export default function AFL() {
         <div style={{ marginTop: 6, fontSize: 14, opacity: 0.7 }}>
           Season {new Date().getFullYear()}
         </div>
+      </div>
+
+      {/* season selector */}
+      <div style={{ textAlign: "center", marginBottom: 16, opacity: 0.85 }}>
+        <label style={{ fontSize: 14 }}>
+          Season:&nbsp;
+          <select
+            value={seasonYear}
+            onChange={(e) => setSeasonYear(Number(e.target.value))}
+            style={{
+              background: "#111",
+              color: "#fff",
+              border: "1px solid #333",
+              borderRadius: 6,
+              padding: "4px 8px",
+            }}
+          >
+            <option value={CURRENT_YEAR}>Current ({CURRENT_YEAR})</option>
+            <option value={CURRENT_YEAR - 1}>Last season ({CURRENT_YEAR - 1})</option>
+            <option value={CURRENT_YEAR - 2}>{CURRENT_YEAR - 2}</option>
+          </select>
+        </label>
       </div>
 
       {/* same 3-col grid*/}
@@ -353,13 +605,47 @@ export default function AFL() {
 
 
         ) : (
-          <Panel title="Today's Summary Stats">
-            <div style={{ fontSize: 15, lineHeight: 1.8 }}>
-              <div>🏉 Total Teams: <strong>{totalTeams}</strong></div>
-              <div>🖼️ Teams with Logos: <strong>{withLogo}</strong> ({logoCoverage}%)</div>
-            </div>
-            {totalTeams === 0 && (
-              <div style={{ opacity: 0.6, marginTop: 12 }}>No teams available.</div>
+          <Panel title="League Snapshot">
+            {!league ? (
+              <div style={{ opacity: 0.7 }}>Loading league stats…</div>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(2,minmax(0,1fr))",
+                    gap: 12,
+                    marginBottom: 12,
+                  }}
+                >
+                  <StatCard label="Avg Points For / Against" value={league.avgPF.toFixed(1)} />
+                  <StatCard label="Avg Margin" value={league.avgMargin.toFixed(1)} />
+                  {/* <StatCard
+                    label="Parity Index"
+                    value={(league.parity * 100).toFixed(0)}
+                    suffix="%"
+                    sub="Higher = more even"
+                  /> */}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                  <MiniTable
+                    title="Best Offense (PF/Game)"
+                    rows={league.bestOffense}
+                    valueFmt={(v) => v.toFixed(1)}
+                  />
+                  <MiniTable
+                    title="Best Defense (PA/Game)"
+                    rows={league.bestDefense}
+                    valueFmt={(v) => v.toFixed(1)}
+                  />
+                  <MiniTable
+                    title="Best Percentage"
+                    rows={league.bestPct}
+                    valueFmt={(v) => v.toFixed(1)}
+                  />
+                </div>
+              </>
             )}
           </Panel>
         )}

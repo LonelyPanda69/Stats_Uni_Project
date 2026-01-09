@@ -38,33 +38,39 @@ export async function getAflLastResult(teamId) {
     return results;
 }
 
-export async function getAflStandings() {
-    try {
-        const res = await axios.get("http://localhost:5000/api/squiggle/standings");
+export async function getAflStandings(year = new Date().getFullYear()) {
+  try {
+    const res = await axios.get(
+      "http://localhost:5000/api/squiggle/standings",
+      { params: { year } }
+    );
 
-        if(!res.data || !Array.isArray(res.data.standings)) {
-            console.error("Invalid standings response", res.data);
-            return [];
-        }
-        console.log("Raw response from backend for standings:", res.data);
-        const standings = res.data.standings.map((t) => ({
-            rank: t.rank,
-            team: t.name,
-            played: t.played,
-            wins: t.wins,
-            losses: t.losses,
-            draws: t.draws,
-            points: t.pts,
-            percentage: t.percentage,
-            abbrv: t.abbrev,
-        }));
-        console.log("AFL standings retrieved: ", standings.length, "teams");
-        return standings;
-    } catch (err) {
-        console.error("Error fetching AFL Standings: ", err.message);
-        return [];
+    if (!res.data || !Array.isArray(res.data.standings)) {
+      console.error("Invalid standings response", res.data);
+      return [];
     }
+
+    const standings = res.data.standings.map((t) => ({
+      rank: t.rank,
+      team: t.name,
+      played: t.played,
+      wins: t.wins,
+      losses: t.losses,
+      draws: t.draws,
+      points: t.pts,
+      points_for: t.for,
+      points_against: t.against,
+      percentage: t.percentage,
+      abbrv: t.abbrev,
+    }));
+
+    return standings;
+  } catch (err) {
+    console.error("Error fetching AFL Standings:", err.message);
+    return [];
+  }
 }
+
 
 export async function getUpcomingFixtures(teamId) {
 
