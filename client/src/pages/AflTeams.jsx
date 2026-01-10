@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
 import { getApiUrl } from "../lib/api.js";
 import { getAflStandings, getUpcomingFixtures, getAflUpcomingGames, getAflNews } from "../adapters/aflAdapter.js";
+import CompareTool from "../components/CompareTool.jsx";
 
 function Panel({ title, children }) {
   return (
@@ -473,6 +474,82 @@ export default function AFL() {
     );
   }
 
+  //Comparison helpers:
+  const loadTeamsForCompare = async () => {
+    const res = await fetch(getApiUrl("/api/afl/teams"));
+    if (!res.ok) throw new Error(`teams HTTP ${res.status}`);
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : data?.teams || [];
+    return list.map((t) => ({
+      id: t.id,
+      name: t.name,
+      displayName: t.name,
+      logo: t.logo
+        ? t.logo.startsWith("http")
+          ? t.logo
+          : `https://squiggle.com.au${t.logo}`
+        : null,
+    }));
+  };
+
+  const loadTeamStatsForCompare = async (id) => {
+    const year = seasonYear;
+
+    // Load standings (already works elsewhere)
+    const standings = await getAflStandings(year);
+
+    if (!Array.isArray(standings) || standings.length === 0) {
+      throw new Error("No standings data available");
+    }
+
+    // Find the team name for this ID
+    const team = teams.find((t) => String(t.id) === String(id));
+
+    if (!team) {
+      throw new Error("Team not found in teams list");
+    }
+
+    const teamName = team.name.toLowerCase();
+
+    // Match standings row by TEAM NAME
+    const row = standings.find(
+      (r) => String(r.team).toLowerCase() === teamName
+    );
+
+    if (!row) {
+      console.error("Standings:", standings);
+      console.error("Looking for team:", teamName);
+      throw new Error("Team not found in standings");
+    }
+
+    // Derive stats
+    const played = Number(row.played) || 0;
+    const pf = Number(row.points_for) || 0;
+    const pa = Number(row.points_against) || 0;
+
+    return {
+      wins: Number(row.wins) || 0,
+      losses: Number(row.losses) || 0,
+      pointsFor: pf,
+      pointsAgainst: pa,
+      percentage: Number(row.percentage) || 0,
+      ladderPosition: Number(row.rank) || 0,
+      avgScore: played > 0 ? pf / played : 0,
+      avgConceded: played > 0 ? pa / played : 0,
+    };
+  };
+
+
+  const aflMetricMeta = {
+    wins: { label: "Wins" },
+    losses: { label: "Losses", invert: true },
+    pointsFor: { label: "Points For" },
+    pointsAgainst: { label: "Points Against", invert: true },
+    percentage: { label: "Percentage" },
+    avgScore: { label: "Avg Score" },
+    avgConceded: { label: "Avg Conceded", invert: true },
+    ladderPosition: { label: "Ladder Position", invert: true },
+  };
 
 
   // simple stats for the Stats tab
@@ -495,6 +572,7 @@ export default function AFL() {
             options={[
               { label: "Home", value: "home" },
               { label: "Stats", value: "stats" },
+              { label: "Compare", value: "compare" },
             ]}
           />
         </div>
@@ -602,9 +680,7 @@ export default function AFL() {
               </div>
             )}
           </Panel>
-
-
-        ) : (
+        ) : tab === "stats" ? (
           <Panel title="League Snapshot">
             {!league ? (
               <div style={{ opacity: 0.7 }}>Loading league stats…</div>
@@ -647,6 +723,15 @@ export default function AFL() {
                 </div>
               </>
             )}
+          </Panel>
+        ) : (
+          <Panel title="Compare Teams">
+            <CompareTool
+              sport="AFL"
+              loadTeams={loadTeamsForCompare}
+              loadTeamStats={loadTeamStatsForCompare}
+              metricMeta={aflMetricMeta}
+            />
           </Panel>
         )}
 
