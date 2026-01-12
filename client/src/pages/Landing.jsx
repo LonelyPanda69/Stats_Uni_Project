@@ -701,6 +701,117 @@ export default function Landing() {
       };
     }, []);
 
+    /* ---------- AFL Top Performers ---------- */
+    const [aflLeaders, setAflLeaders] = useState({
+      rows: [],
+      loading: true,
+      err: "",
+    });
+
+
+    useEffect(() => {
+      let alive = true;
+
+      const loadLeadersForYear = async (year) => {
+        const standings = await getAflStandings(year);
+        if (!Array.isArray(standings) || standings.length === 0) return null;
+
+        const num = (v) => Number(v ?? 0) || 0;
+
+        const rows = standings.map((r) => ({
+          name: r.team,
+          played: num(r.played),
+          avgFor: r.played ? num(r.points_for) / num(r.played) : 0,
+          avgAgainst: r.played ? num(r.points_against) / num(r.played) : 0,
+          pct: num(r.percentage),
+          rank: num(r.rank),
+        }));
+
+        const hasGames = rows.some((r) => r.played > 0);
+        if (!hasGames) return null;
+
+        return rows;
+      };
+
+      (async () => {
+        try {
+          setAflLeaders({ rows: [], loading: true, err: "" });
+
+          const currentYear = new Date().getFullYear();
+
+          // Try current season first
+          let rows = await loadLeadersForYear(currentYear);
+
+          // Fallback to last season if needed
+          let usedYear = currentYear;
+          if (!rows) {
+            rows = await loadLeadersForYear(currentYear - 1);
+            usedYear = currentYear - 1;
+          }
+
+          if (!rows) {
+            throw new Error("No AFL standings available");
+          }
+
+          const topLadder = [...rows].sort((a, b) => a.rank - b.rank)[0];
+          const bestOffense = [...rows].sort((a, b) => b.avgFor - a.avgFor)[0];
+          const bestDefense = [...rows].sort((a, b) => a.avgAgainst - b.avgAgainst)[0];
+
+          if (!alive) return;
+
+          setAflLeaders({
+            loading: false,
+            err: "",
+            rows: [
+              {
+                title: `Top of the Ladder (${usedYear})`,
+                team: topLadder.name,
+                value: `${topLadder.pct.toFixed(1)}%`,
+              },
+              {
+                title: `Best Offense (${usedYear})`,
+                team: bestOffense.name,
+                value: bestOffense.avgFor.toFixed(1),
+              },
+              {
+                title: `Best Defense (${usedYear})`,
+                team: bestDefense.name,
+                value: bestDefense.avgAgainst.toFixed(1),
+              },
+            ],
+          });
+        } catch (e) {
+          if (!alive) return;
+          setAflLeaders({
+            rows: [],
+            loading: false,
+            err: "",
+          });
+        }
+      })();
+
+      return () => {
+        alive = false;
+      };
+    }, []);
+
+    function getAflLogoSrc(team) {
+      if (!team?.logo) return null;
+      if (team.logo.startsWith("http")) return team.logo;
+      return `https://squiggle.com.au${team.logo}`;
+    }
+
+    const aflTeamByName = useMemo(() => {
+      const map = {};
+      aflTeams.forEach((t) => {
+        map[t.name.toLowerCase()] = {
+          name: t.name,
+          logo: getAflLogoSrc(t),
+        };
+      });
+      return map;
+    }, [aflTeams]);
+
   return (
     <div className="min-h-screen w-full">
       {/* ===== Header (auth-aware) ===== */}
@@ -1057,6 +1168,35 @@ export default function Landing() {
 
         {/* Right rail: Top Performers (NFL + F1 wins + NBA placeholder) */}
         <aside className="col-span-12 lg:col-span-3 px-3 md:px-4">
+          {/* AFL top performers */}
+          <CardShell>
+            <SectionTitle>Top Performers (AFL)</SectionTitle>
+
+            {aflLeaders.loading ? (
+              <>
+                <PlaceholderRow height={72} />
+                <PlaceholderRow height={72} />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  Loading AFL leaders…
+                </div>
+              </>
+            ) : aflLeaders.err ? (
+              <div className="text-sm" style={{ color: "tomato" }}>
+                {aflLeaders.err}
+              </div>
+            ) : (
+              <div className="flex flex-col">
+                {aflLeaders.rows.map((r, i) => (
+                  <WinnerRow
+                    key={i}
+                    title={r.title}
+                    team={aflTeamByName[r.team.toLowerCase()] || { name: r.team }}
+                    value={r.value}
+                  />
+                ))}
+              </div>
+            )}
+          </CardShell>
           {/* NFL winners */}
           <CardShell>
             <SectionTitle>Top Performers (NFL)</SectionTitle>
