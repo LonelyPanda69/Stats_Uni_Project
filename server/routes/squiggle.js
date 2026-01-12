@@ -176,15 +176,5 @@ router.get('/fixture/:teamId', async (req, res) => {
     }
 })
 
-router.get("/news", async (req, res) => {
-    try {
-        const pageSize = Number(req.query.pageSize) || 5;
-        const news = await fetchAflNews({ pageSize});
-        res.json({ news });
-    } catch (err) {
-        console.error("AFL news error: ", err.message);
-        res.status(500).json({ error: "Failed to fetch AFL news" });
-    }
-});
 
 export default router;

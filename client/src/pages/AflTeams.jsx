@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import SegmentedToggle from "../components/SegmentedToggle";
 import { getApiUrl } from "../lib/api.js";
-import { getAflStandings, getUpcomingFixtures, getAflUpcomingGames, getAflNews } from "../adapters/aflAdapter.js";
+import { getAflStandings, getAflUpcomingGames, getAflNews } from "../adapters/aflAdapter.js";
 import CompareTool from "../components/CompareTool.jsx";
 
 function Panel({ title, children }) {
@@ -605,7 +605,7 @@ export default function AFL() {
 
       {/* same 3-col grid*/}
       <div style={{ display: "grid", gridTemplateColumns: "300px 1fr 320px", gap: 16 }}>
-        {/* LEFT: Recent*/}
+        {/* LEFT: Upcoming Games*/}
         <Panel title="Upcoming Games">
           {fixtureErr && <div style={{ color: "tomato" }}>{fixtureErr}</div>}
 

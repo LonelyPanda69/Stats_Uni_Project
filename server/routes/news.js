@@ -511,4 +511,15 @@ router.get("/f1", async (_req, res) => {
     }
 });
 
+router.get("/afl", async (req, res) => {
+    try {
+        const pageSize = Number(req.query.pageSize) || 5;
+        const articles = await fetchAflNews({ pageSize });
+        res.json({ news: articles });
+    } catch (err) {
+        console.error("AFL news error: ", err.message);
+        res.status(500).json({ error: "Failed to fetch AFL news" });
+    }
+});
+
 export default router;

@@ -5,12 +5,9 @@ export async function getAflLastResult(teamId) {
     const year = new Date().getFullYear();
     const params = { year, team: teamId, complete: 100 };
 
-    console.log("Fetching AFL last result with:", params);
-
     const res = await axios.get(getApiUrl("/api/squiggle/games"), {
          params
     });
-    console.log("Raw response from backend:", res.data);
     const games = res.data.games;
     if(!games || games.length === 0) return null;
 
@@ -24,7 +21,7 @@ export async function getAflLastResult(teamId) {
 
         let outcome = "Draw";
         if(game.winnerteamid === teamId) outcome = "Win";
-        else if (game.winner && game.winnderteamid !== teamId) outcome = "Loss";
+        else if (game.winner && game.winnerteamid !== teamId) outcome = "Loss";
 
         return {
             date: game.date,
@@ -77,13 +74,10 @@ export async function getUpcomingFixtures(teamId) {
 
     try {
         const params = { team: teamId };
-        console.log("Fetching AFL fixture with:", params);
 
         const res = await axios.get(getApiUrl(`/api/squiggle/fixture/${teamId}`));
-        console.log("Raw response from backend:", res.data);
         const games = res.data?.games || [];
         if (games.length === 0) {
-            console.log("No upcoming games found");
             return null;
         };
 
@@ -145,7 +139,8 @@ export async function getAflUpcomingGames(limit = 5) {
 
 export async function getAflNews(limit = 5) {
   const res = await axios.get(
-    getApiUrl(`/api/squiggle/news?pageSize=${limit}`)
+    getApiUrl("/api/news/afl"),
+      { params: { pageSize: limit } }
   );
   return res.data?.news || [];
 }
