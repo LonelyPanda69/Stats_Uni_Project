@@ -6,6 +6,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { getApiUrl } from "../lib/api.js";
+import { getAflUpcomingGames, getAflStandings } from "../adapters/aflAdapter.js";
 
 /* ========== Small UI atoms ========== */
 function SectionTitle({ children }) {
@@ -653,6 +654,53 @@ export default function Landing() {
     };
   }, [f1TeamsMeta]);
 
+    //------AFL Schedule ------
+    const [aflSchedule, setAflSchedule] = useState([]);
+    const [aflErr, setAflErr] = useState("");
+    const [aflLoading, setAflLoading] = useState(true);
+    const [aflTeams, setAflTeams] = useState([]);
+    useEffect(() => {
+      let alive = true;
+      (async () => {
+        try {
+          const res = await fetch(getApiUrl("/api/afl/teams"));
+          if (!res.ok) throw new Error("AFL teams failed");
+          const json = await res.json();
+          const teams = Array.isArray(json?.teams) ? json.teams : json;
+          if (alive) setAflTeams(teams);
+        } catch {
+          if (alive) setAflTeams([]);
+        }
+      })();
+      return () => {
+        alive = false;
+      };
+    }, []);
+
+    useEffect(() => {
+      let alive = true;
+
+      (async () => {
+        try {
+          setAflErr("");
+          setAflLoading(true);
+          
+          const list = await getAflUpcomingGames(2);
+          if (!alive) return;
+          setAflSchedule(Array.isArray(list) ? list : []);
+        } catch (e) {
+          if (!alive) return;
+          setAflErr(e.message || "Failed to load AFL schedule");
+          setAflSchedule([]);
+        } finally {
+          if (alive) setAflLoading(false);
+        }
+      })();
+      return () => {
+        alive = false;
+      };
+    }, []);
+
   return (
     <div className="min-h-screen w-full">
       {/* ===== Header (auth-aware) ===== */}
@@ -809,6 +857,63 @@ export default function Landing() {
                   <RecentGameRow key={g.id} g={g} />
                 ))}
               </>
+            )}
+          </CardShell>
+          {/* AFL schedule */}
+          <CardShell className="mt-4">
+            <SectionTitle>AFL Schedule</SectionTitle>
+            {aflLoading ? (
+              <>
+                <PlaceholderRow />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  Loading upcoming AFL games…
+                </div>
+              </>
+            ) : aflErr ? (
+              <div className="text-sm" style={{ color: "tomato" }}>
+                {aflErr}
+              </div>
+            ) : aflSchedule.length === 0 ? (
+              <>
+                <PlaceholderRow />
+                <div className="text-xs mt-1" style={{ color: "var(--muted)" }}>
+                  No upcoming AFL games found.
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {aflSchedule.map((g, i) => (
+                  <div
+                    key={`${g?.date}-${i}`}
+                    className="flex items-start justify-between"
+                    style={{
+                      borderBottom: "1px solid var(--line)",
+                      paddingBottom: 8,
+                    }}
+                  >
+                    <div className="mr-3">
+                      <div className="text-sm font-semibold">
+                        {g.ateam} vs {g.hteam}
+                      </div>
+                      <div
+                        className="text-xs"
+                        style={{ color: "var(--muted)" }}
+                      >
+                        {g.venue} - Round {g.round}
+                      </div>
+                    </div>
+                    <div className="text-xs" style={{ color: "var(--muted)" }}>
+                      {g.date
+                        ? new Date(g.date).toLocaleString(undefined, {
+                            weekday: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })
+                        : ""}
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </CardShell>
 
@@ -1033,6 +1138,7 @@ export default function Landing() {
               </div>
             )}
           </CardShell>
+
 
           {/* F1 top teams by wins */}
           <CardShell className="mt-4">
