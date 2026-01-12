@@ -1,15 +1,13 @@
 import axios from "axios";
+import { getApiUrl } from "../lib/api.js";
 
 export async function getAflLastResult(teamId) {
     const year = new Date().getFullYear();
     const params = { year, team: teamId, complete: 100 };
 
-    console.log("Fetching AFL last result with:", params);
-
-    const res = await axios.get("http://localhost:5000/api/squiggle/games", {
+    const res = await axios.get(getApiUrl("/api/squiggle/games"), {
          params
     });
-    console.log("Raw response from backend:", res.data);
     const games = res.data.games;
     if(!games || games.length === 0) return null;
 
@@ -23,7 +21,7 @@ export async function getAflLastResult(teamId) {
 
         let outcome = "Draw";
         if(game.winnerteamid === teamId) outcome = "Win";
-        else if (game.winner && game.winnderteamid !== teamId) outcome = "Loss";
+        else if (game.winner && game.winnerteamid !== teamId) outcome = "Loss";
 
         return {
             date: game.date,
@@ -38,45 +36,48 @@ export async function getAflLastResult(teamId) {
     return results;
 }
 
-export async function getAflStandings() {
-    try {
-        const res = await axios.get("http://localhost:5000/api/squiggle/standings");
+export async function getAflStandings(year = new Date().getFullYear()) {
+  try {
+    const res = await axios.get(
+      getApiUrl("/api/squiggle/standings"),
+      { params: { year } }
+    );
 
-        if(!res.data || !Array.isArray(res.data.standings)) {
-            console.error("Invalid standings response", res.data);
-            return [];
-        }
-        console.log("Raw response from backend for standings:", res.data);
-        const standings = res.data.standings.map((t) => ({
-            rank: t.rank,
-            team: t.name,
-            played: t.played,
-            wins: t.wins,
-            losses: t.losses,
-            draws: t.draws,
-            points: t.pts,
-            percentage: t.percentage,
-            abbrv: t.abbrev,
-        }));
-        console.log("AFL standings retrieved: ", standings.length, "teams");
-        return standings;
-    } catch (err) {
-        console.error("Error fetching AFL Standings: ", err.message);
-        return [];
+    if (!res.data || !Array.isArray(res.data.standings)) {
+      console.error("Invalid standings response", res.data);
+      return [];
     }
+
+    const standings = res.data.standings.map((t) => ({
+      rank: t.rank,
+      team: t.name,
+      played: t.played,
+      wins: t.wins,
+      losses: t.losses,
+      draws: t.draws,
+      points: t.pts,
+      points_for: t.for,
+      points_against: t.against,
+      percentage: t.percentage,
+      abbrv: t.abbrev,
+    }));
+
+    return standings;
+  } catch (err) {
+    console.error("Error fetching AFL Standings:", err.message);
+    return [];
+  }
 }
+
 
 export async function getUpcomingFixtures(teamId) {
 
     try {
         const params = { team: teamId };
-        console.log("Fetching AFL fixture with:", params);
 
-        const res = await axios.get(`http://localhost:5000/api/squiggle/fixture/${teamId}`);
-        console.log("Raw response from backend:", res.data);
+        const res = await axios.get(getApiUrl(`/api/squiggle/fixture/${teamId}`));
         const games = res.data?.games || [];
         if (games.length === 0) {
-            console.log("No upcoming games found");
             return null;
         };
 
@@ -104,4 +105,42 @@ export async function getUpcomingFixtures(teamId) {
         console.error("Error fetching AFL fixtures: ", err.message);
         return null;
     }
+
+    
+}
+
+export async function getAflUpcomingGames(limit = 5) {
+  const year = new Date().getFullYear();
+
+  const res = await axios.get(
+    getApiUrl("/api/squiggle/games"),
+    {
+      params: {
+        year,
+        complete: "!100",
+      },
+    }
+  );
+
+  const games = res.data?.games || [];
+  if (games.length === 0) return [];
+
+  games.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  return games.slice(0, limit).map((game) => ({
+    id: game.id,
+    date: game.date,
+    round: game.round,
+    venue: game.venue || "TBC",
+    hteam: game.hteam,
+    ateam: game.ateam,
+  }));
+}
+
+export async function getAflNews(limit = 5) {
+  const res = await axios.get(
+    getApiUrl("/api/news/afl"),
+      { params: { pageSize: limit } }
+  );
+  return res.data?.news || [];
 }
