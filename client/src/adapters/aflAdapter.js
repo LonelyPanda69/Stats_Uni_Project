@@ -139,8 +139,9 @@ export async function getAflUpcomingGames(limit = 5) {
 
 export async function getAflNews(limit = 5) {
   const res = await axios.get(
-    getApiUrl("/api/news/afl"),
-      { params: { pageSize: limit } }
+    getApiUrl(`/api/news/afl`),
+    { params: { pageSize: limit } }
   );
-  return res.data?.news || [];
+
+  return Array.isArray(res.data?.news) ? res.data.news : [];
 }
