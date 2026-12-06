@@ -20,13 +20,6 @@ To explore the app immediately, you can log in with the following:
 
 Link incase badge isn't working: https://group-project-statnerds-1.onrender.com/
 
-Email: `demostatnerds@example.com`  
-
-Password: `statnerds123`  
-
-
-(These credentials are also included in the project submission and DEPLOYMENT.md.)
-
 ---
 
 ## Overview
